@@ -140,6 +140,8 @@ data class GaitMetrics(
     val pelvisLimited: Boolean = false,
     val framing: Framing = Framing.UNKNOWN,
     val estimatedObliqueDeg: Double? = null,
+    val motion: LiveMotion? = null,
+    val gaitMode: GaitMode = GaitMode.UNKNOWN,
 )
 
 /** 由相機層傳入實際焦段，切換鏡頭、方位或身高後須重建 AnalyzeGaitUseCase。 */
@@ -150,6 +152,8 @@ fun GaitMetrics.toPayload(lens: String): Map<String, Any?> {
     fun Sided<Double>.payload() = mapOf("left" to left.roundedTo(10.0), "right" to right.roundedTo(10.0))
     return mapOf(
         "camera_setup" to cameraSetup(),
+        "motion" to motion?.payload(),
+        "gait_mode" to gaitMode.name.lowercase(),
         "window_ms" to windowMs,
         "step_count" to stepCount,
         "camera_position" to cameraPosition.wire,

@@ -39,6 +39,17 @@ internal class BeltContactTracker {
         rightFoot.observe(f, cmPerPx, sy, heightCm, minScore, windowMs)
     }
 
+    // Longer walking stances never enter the running GCT or overstride aggregates.
+    fun modeSupport(now: Long): Double? {
+        val l = leftFoot.modeStance ?: return null
+        val r = rightFoot.modeStance ?: return null
+        if (now - l.first !in 0..1800 || now - r.first !in 0..1800 ||
+            max(l.second, r.second) > min(l.second, r.second) * 1.5) return null
+        return (l.second + r.second) / 2
+    }
+
+    fun latestContact(): LiveMotion.Contact? = listOfNotNull(leftFoot.hit, rightFoot.hit).maxByOrNull { it.time }
+
     fun latestStrikePattern(foot: Side): StrikePattern? =
         if (foot == Side.LEFT) leftFoot.lastStrike else rightFoot.lastStrike
 
@@ -71,6 +82,11 @@ private class FootAnalyzer(private val side: Side) {
 
     private var previousFrame: PoseFrame? = null
     private var inStance = false
+    var hit: LiveMotion.Contact? = null
+        private set
+    var modeStance: Pair<Long, Double>? = null
+        private set
+    private var continuous = false
     private var touchdownMs = 0.0
     private var icOverstrideCm: Double? = null
     private var icKneeFlexionDeg: Double? = null
@@ -89,6 +105,8 @@ private class FootAnalyzer(private val side: Side) {
 
         val prior = previousFrame
         previousFrame = f
+        val adjacent = prior != null && f.tsMs - prior.tsMs in 1..150
+        if (!adjacent) { continuous = false; modeStance = null }
         val fx = (heel.x + toe.x) / 2.0
         val fy = max(heel.y, toe.y).toDouble()
 
@@ -116,10 +134,12 @@ private class FootAnalyzer(private val side: Side) {
 
         if (!inStance && onGround) {
             inStance = true
+            continuous = adjacent
             touchdownMs = interpolateCrossing(
                 immediatePrev.ts.toDouble(), immediatePrev.heightCm ?: (hNow + 2.0),
                 f.tsMs.toDouble(), hNow, CONTACT_THRESHOLD_CM,
             )
+            if (touchdownMs.isFinite()) hit = LiveMotion.Contact(side, touchdownMs.toLong(), true)
             val heelH = ((slope * heel.x + intercept) - heel.y) * cmPerPx
             val toeH = ((slope * toe.x + intercept) - toe.y) * cmPerPx
             val diff = toeH - heelH
@@ -143,6 +163,7 @@ private class FootAnalyzer(private val side: Side) {
                 f.tsMs.toDouble(), max(hNow, CONTACT_THRESHOLD_CM + 0.5), CONTACT_THRESHOLD_CM,
             )
             val gct = toeOffMs - touchdownMs
+            modeStance = if (continuous && gct in 110.0..950.0) f.tsMs to gct else null
             if (gct in 110.0..420.0) {
                 stances.addLast(BeltContactTracker.StanceMetrics(f.tsMs, gct, icOverstrideCm, icKneeFlexionDeg))
             }

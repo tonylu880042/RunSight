@@ -6,6 +6,44 @@ import Testing
 /// 軀幹前傾 8°、跑帶往前漂 1 cm/s、落點外側 5 cm、支撐期腳跟在髖後方 15 cm、腳長 22 cm），
 /// 依真實方位角 α 投影到 2D 相機畫面，驗證全部 8 個拍攝位置與方位防呆偵測。
 struct AnalyzeGaitTests {
+    @Test func fullEngineRecognizesDifferentStepPeriodsAndExpires() {
+        let cases: [(Int64, GaitMode)] = [(110, .walking), (150, .slowJog), (180, .running)]
+        for (spm, expected) in cases {
+            let engine = AnalyzeGaitUseCase(config: GaitConfig(cameraPosition: .back))
+            for t in stride(from: Int64(0), through: 8000, by: 20) {
+                let pose = frame(t * spm / 180, view: .back)
+                _ = engine.process(PoseFrame(tsMs: t, keypoints: pose.keypoints))
+                if t % 100 == 0 { _ = engine.snapshot(nowMs: t) }
+            }
+            #expect(engine.snapshot(nowMs: 8000).gaitMode == expected)
+            #expect(engine.snapshot(nowMs: 8800).gaitMode == .unknown)
+        }
+    }
+
+    @Test func motionUsesOnlyRecentObservations() throws {
+        var tracker = MotionTracker()
+        let hit = LiveMotion.Contact(foot: .left, time: 820, belt: true)
+        for t in stride(from: Int64(0), through: 900, by: 100) {
+            var pts = frame(t, view: .backLeft).keypoints
+            pts[9] = Keypoint(x: 370, y: 500, score: 0.9)
+            pts[10] = Keypoint(x: 380, y: 501, score: 0.9)
+            tracker.observe(PoseFrame(tsMs: t, keypoints: pts), torso: 100 + Double(t)/20,
+                            sinYaw: -0.7, events: [], belt: hit)
+        }
+        let m = try #require(tracker.snapshot(900))
+        #expect(m.rail == true)
+        #expect(m.contact?.time == 820)
+        #expect(m.channels.count == 6 && m.channels[2] != nil)
+        #expect(m.channels[5] == nil)
+        #expect(JSONSerialization.isValidJSONObject(m.payload))
+        #expect(tracker.snapshot(1101) == nil)
+        tracker.observe(frame(1250, view: .back), torso: 100, sinYaw: nil, events: [], belt: nil)
+        let reset = try #require(tracker.snapshot(1250))
+        #expect(reset.channels.allSatisfy { $0 == nil })
+        #expect(reset.contact == nil && reset.rail == nil)
+        #expect(JSONSerialization.isValidJSONObject(reset.payload))
+    }
+
     @Test func setupChecksRawBoundsAndRejectsStaleFrames() {
         var pts = frame(0, view: .backLeft).keypoints
         func check(_ width: Double, _ height: Double) -> Framing {

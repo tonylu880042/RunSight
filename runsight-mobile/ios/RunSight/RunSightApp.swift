@@ -347,6 +347,8 @@ enum Wire {
     static func metrics(_ m: GaitMetrics, lens: Camera.Lens) -> [String: Any] {
         [
             "camera_setup": m.cameraSetup,
+            "gait_mode": m.gaitMode.rawValue,
+            "motion": m.motion?.payload as Any? ?? NSNull(),
             "window_ms": m.windowMs,
             "camera_position": m.cameraPosition.rawValue,
             "camera_yaw_deg": round1(m.cameraYawDeg),

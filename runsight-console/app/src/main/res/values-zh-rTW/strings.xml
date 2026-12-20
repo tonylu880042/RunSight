@@ -99,4 +99,18 @@
     <string name="setup_front_right">右前</string>
     <string name="setup_back_right">右後</string>
     <string name="setup_camera">拍攝方位</string>
+    <string name="chip_low_speed">低速中</string>
+    <string name="low_speed">低速中 · 低於 %1$.1f km/h 暫停跑姿評分</string>
+    <string name="motion_estimated">跑姿示意</string>
+    <string name="rail_hold">可能扶握中</string>
+    <string name="live_foot">落點 %1$s</string>
+    <string name="live_belt">跑帶偏移 %1$s</string>
+    <string name="walking">步行</string>
+    <string name="slow_jog">慢跑</string>
+    <string name="detecting">步態辨識中</string>
+    <string name="walk_chip">跑姿評分暫停</string>
+    <string name="walk_rhythm">請保持舒適的步行節奏。</string>
+    <string name="walk_rail">可能正在扶握，手臂擺動範圍可能受限。</string>
+    <string name="detect_hint">請自然移動，正在確認步態。</string>
+    <string name="jog_rhythm">請逐漸回到平常的慢跑節奏。</string>
 </resources>

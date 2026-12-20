@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.transformLatest
 import com.runsight.console.domain.GaitMetrics
+import com.runsight.console.domain.GaitMode
 import com.runsight.console.domain.GaitRepository
 import com.runsight.console.domain.GaitStep
 import com.runsight.console.domain.GenerateCoachingAdviceUseCase
@@ -157,6 +158,6 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
         fun nudgeBase(current: Double, sent: Pair<Double, Long>?, nowMs: Long): Double =
             sent?.takeIf { nowMs - it.second < NUDGE_WINDOW_MS }?.first ?: current
 
-        private val NO_GAIT = GaitMetrics(null, null, null, null, null, confidence = 0.0, stepCount = 0)
+        private val NO_GAIT = GaitMetrics(null, null, null, null, null, confidence = 0.0, stepCount = 0, gaitMode = GaitMode.UNKNOWN)
     }
 }

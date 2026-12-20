@@ -5,6 +5,7 @@ import com.runsight.console.BuildConfig
 import com.runsight.console.domain.CameraContext
 import com.runsight.console.domain.CoachingConfig
 import com.runsight.console.domain.GaitMetrics
+import com.runsight.console.domain.GaitMode
 import com.runsight.console.domain.GaitRepository
 import com.runsight.console.domain.GaitStep
 import com.runsight.console.domain.GestureEvent
@@ -75,6 +76,7 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
     private var camera = CameraContext()
     private var lastMeasurement = -1L
     private var trackingLost = false
+    private var modeCapable = false
 
     init {
         // Debug 版印出配對 URI，供 runsight-relay 的 fake_phone 範例在沒有手機時做端對端測試。
@@ -122,6 +124,7 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
                 helloTimeout?.cancel()
                 camera = p.cameraContext(CameraContext())
                 lastMeasurement = -1L
+                modeCapable = false
                 trackingLost = false
                 authed = true
                 _peer.value = Peer(p.optString("device_model", "Phone"), p.optBoolean("mock"))
@@ -154,7 +157,10 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
         if ((type == "gesture" || type == "gait.step") && (trackingLost || !camera.runnerLocked || camera.conflicted)) return
         when (type) {
             "gait.metrics" -> {
-                val sample = p.gaitMetrics(camera)
+                val decoded = p.gaitMetrics(camera)
+                if (decoded.gaitMode != null) modeCapable = true
+                val sample = if (modeCapable && decoded.gaitMode == null)
+                    decoded.copy(gaitMode = GaitMode.UNKNOWN) else decoded
                 metrics.tryEmit(if (trackingLost) sample.copy(confidence = 0.0) else sample)
             }
             "gait.step" -> steps.tryEmit(
@@ -172,7 +178,8 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
                 trackingLost = tracking != TrackingState.OK
                 if (trackingLost || !camera.runnerLocked || camera.conflicted) {
                     // 使舊手機僅從 status 回報的追蹤中斷也能立刻撤回提示。
-                    metrics.tryEmit(GaitMetrics(null, null, null, null, null, 0.0, 0, camera = camera))
+                    metrics.tryEmit(GaitMetrics(null, null, null, null, null, 0.0, 0, camera = camera,
+                        gaitMode = if (modeCapable) GaitMode.UNKNOWN else null))
                 }
                 poseStatus.tryEmit(
                     PoseStatus(
@@ -228,6 +235,7 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
         helloTimeout?.cancel()
         authed = false
         _peer.value = null
+        metrics.tryEmit(GaitMetrics(null, null, null, null, null, 0.0, 0))
     }
 
     override fun close() {

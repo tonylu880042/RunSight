@@ -73,6 +73,11 @@ fun GaitMetrics.reliable(minConfidence: Double = 0.5): GaitMetrics {
     }
     return copy(
         confidence = if (camera.runnerLocked) confidence else 0.0,
+        gaitMode = gaitMode?.let {
+            if (valid && ok("cadence_spm") && cadenceSpm != null && cadenceSpm in 65.0..240.0) it
+            else GaitMode.UNKNOWN
+        },
+        motion = motion?.takeIf { valid },
         cadenceSpm = cadenceSpm?.takeIf { ok("cadence_spm") && it.isFinite() && it > 0 },
         verticalOscillationCm = verticalOscillationCm?.takeIf { ok("vertical_oscillation_cm") && it.isFinite() },
         pelvicTiltDeg = pelvicTiltDeg?.takeIf { camera.lateral && ok("pelvic_tilt_deg", true) && it.isFinite() },

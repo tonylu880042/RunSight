@@ -1,5 +1,7 @@
 package com.runsight.console.domain
 
+enum class GaitMode { UNKNOWN, WALKING, SLOW_JOG, RUNNING }
+
 enum class Side { LEFT, RIGHT }
 
 enum class StrikePattern { HEEL, MIDFOOT, FOREFOOT }
@@ -30,6 +32,9 @@ data class GaitMetrics(
     val camera: CameraContext = CameraContext(),
     val metricConfidence: Map<String, Double> = emptyMap(),
     val setup: CameraSetup? = null,
+    val motion: MotionSample? = null,
+    /** null only for a legacy sender. UNKNOWN explicitly suspends scoring. */
+    val gaitMode: GaitMode? = null,
 ) {
     /** 左腳佔比（優先用觸地時間 GCT，未標定前退回步時），50 = 完全對稱。 */
     val balanceLeftPct: Double?
@@ -90,6 +95,7 @@ data class CoachingAdvice(
     /** 骨盆為支撐腳，對稱性為時間較長的一側。 */
     val side: Side? = null,
     val usesContactTime: Boolean = false,
+    val slowJog: Boolean = false,
 ) {
     /** 跑者是否已手動調到建議值。null = 此建議沒有速度／坡度目標（純姿勢提示）。 */
     fun isMetBy(t: TreadmillState): Boolean? {

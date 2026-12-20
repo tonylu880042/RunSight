@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { mavenCentral() }
 }
 
-include(":domain")
+include(":domain", ":stream")

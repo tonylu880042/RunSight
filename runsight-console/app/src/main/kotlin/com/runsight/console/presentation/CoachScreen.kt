@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.runsight.console.domain.CoachingConfig
+import com.runsight.console.domain.GaitMode
 import com.runsight.console.domain.Issue
 import com.runsight.console.domain.SessionPhase
 import com.runsight.console.domain.Side
@@ -147,6 +148,13 @@ private fun CoachPanel(ui: CoachUi, pairUri: String?, modifier: Modifier) = RsPa
     if (guide?.expanded == true) {
         return@RsPanel CoachingCheck(guide, ui.treadmill?.status == WorkoutStatus.PAUSED)
     }
+    val running = ui.treadmill?.status == WorkoutStatus.RUNNING
+    val mode = ui.coaching.gaitMode
+    val slow = running && when (mode) {
+        null -> ui.treadmill.speedKmh < config.minRunningSpeedKmh
+        GaitMode.WALKING, GaitMode.UNKNOWN -> true
+        else -> false
+    }
     val base = ui.coaching.baseline
     val issue = advice?.issue
     val drifted = ui.coaching.drifted
@@ -156,6 +164,9 @@ private fun CoachPanel(ui: CoachUi, pairUri: String?, modifier: Modifier) = RsPa
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         RsLabel(stringResource(R.string.back_view), Modifier.weight(1f), size = 12.sp)
         when {
+            running && mode == GaitMode.UNKNOWN -> RsChip(stringResource(R.string.walk_chip), Tone.NEUTRAL)
+            running && mode == GaitMode.WALKING -> RsChip(stringResource(R.string.walk_chip), Tone.NEUTRAL)
+            slow -> RsChip(stringResource(R.string.chip_low_speed), Tone.NEUTRAL)
             ui.coaching.formDrift > 0 -> RsChip(
                 stringResource(R.string.chip_form_drift, ui.coaching.formDrift),
                 if (ui.coaching.formDrift >= config.fatigueMinSignals) Tone.WARN else Tone.NEUTRAL,
@@ -175,24 +186,32 @@ private fun CoachPanel(ui: CoachUi, pairUri: String?, modifier: Modifier) = RsPa
 
     if (guide != null) CoachingStrip(guide)
     val drop = m?.pelvicDropMaxDeg?.let { max(it.left, it.right) }
-    RunnerSkeletons(
+    if (running && m?.motion != null && m.cadenceSpm?.let { it in 30.0..300.0 } == true) {
+        androidx.compose.runtime.key(m.camera.epoch, m.camera.position, m.camera.lens) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { LiveAvatar(it) },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                update = { it.bind(m, ui, slow) },
+            )
+        }
+    } else RunnerSkeletons(
         back = BackView(
             pelvicTiltDeg = m?.pelvicTiltDeg,
             pelvicDropDeg = drop,
-            pelvisWarn = hot(Issue.PELVIC_DROP) || (drop != null && drop > config.pelvicDropMaxDeg),
+            pelvisWarn = !slow && (hot(Issue.PELVIC_DROP) || (drop != null && drop > config.pelvicDropMaxDeg)),
             footprints = ui.steps.map { (s, at) -> Footprint(s.foot == Side.LEFT, s.lateralOffsetCm, at) },
         ),
         side = SideView(
-            cadenceSpm = m?.cadenceSpm,
-            cadenceWarn = hot(Issue.CADENCE_LOW) || (m?.cadenceSpm?.let { it < config.cadenceMinSpm } == true),
+            cadenceSpm = m?.cadenceSpm?.takeIf { running && !slow },
+            cadenceWarn = !slow && hot(Issue.CADENCE_LOW),
             bounceCm = m?.verticalOscillationCm,
-            bounceWarn = hot(Issue.VERTICAL_OSCILLATION_HIGH) || (m?.verticalOscillationCm?.let { it > config.voMaxCm } == true),
+            bounceWarn = !slow && (hot(Issue.VERTICAL_OSCILLATION_HIGH) || (m?.verticalOscillationCm?.let { it > config.voMaxCm } == true)),
             leanDeg = m?.trunkLeanDeg?.takeUnless { m.camera.position?.oblique == true },
             baselineLeanDeg = base?.leanDeg?.takeUnless { m?.camera?.position?.oblique == true },
-            leanWarn = hot(Issue.TRUNK_LEAN),
+            leanWarn = !slow && hot(Issue.TRUNK_LEAN),
             beltDriftCm = m?.beltPositionCm?.let { p -> base?.beltCm?.let { p - it } },
             beltLimitCm = config.beltMaxDriftCm,
-            beltWarn = hot(Issue.BELT_DRIFT),
+            beltWarn = !slow && hot(Issue.BELT_DRIFT),
         ),
         modifier = Modifier.weight(1f).fillMaxWidth(),
     )
@@ -201,6 +220,11 @@ private fun CoachPanel(ui: CoachUi, pairUri: String?, modifier: Modifier) = RsPa
     when {
         m?.camera?.runnerLocked == false -> AdviceCapsule(stringResource(R.string.runner_unlocked), null, Tone.WARN)
         m?.camera?.conflicted == true -> AdviceCapsule(stringResource(R.string.check_camera), null, Tone.WARN)
+        running && mode == GaitMode.WALKING -> AdviceCapsule(stringResource(
+            if (m?.motion?.rail == true) R.string.walk_rail else R.string.walk_rhythm), null, Tone.NEUTRAL)
+        running && mode == GaitMode.UNKNOWN -> AdviceCapsule(stringResource(
+            if (m == null || m.confidence < config.minConfidence) R.string.tracking_needed else R.string.detect_hint), null, Tone.NEUTRAL)
+        slow -> AdviceCapsule(stringResource(R.string.low_speed, config.minRunningSpeedKmh), null, Tone.NEUTRAL)
         ui.coaching.recalibrating && m != null && m.confidence >= config.minConfidence ->
             AdviceCapsule(stringResource(R.string.rebuilding), null, Tone.NEUTRAL)
         phase != SessionPhase.IDLE && (m == null || m.confidence !in config.minConfidence..1.0) ->
@@ -231,7 +255,12 @@ private fun CoachPanel(ui: CoachUi, pairUri: String?, modifier: Modifier) = RsPa
 private fun headerStatus(ui: CoachUi): Pair<String, Color> {
     if (ui.link != TreadmillLink.CONNECTED) return ui.link.label() to RsColors.Warn
     return when (ui.treadmill?.status) {
-        WorkoutStatus.RUNNING -> stringResource(R.string.status_running) to RsColors.Good
+        WorkoutStatus.RUNNING -> stringResource(when (ui.coaching.gaitMode) {
+            GaitMode.UNKNOWN -> R.string.detecting
+            GaitMode.WALKING -> R.string.walking
+            GaitMode.SLOW_JOG -> R.string.slow_jog
+            else -> R.string.status_running
+        }) to RsColors.Good
         WorkoutStatus.PAUSED -> stringResource(R.string.status_paused) to RsColors.Warn
         WorkoutStatus.FINISHED -> stringResource(R.string.status_stopped) to RsColors.Danger
         else -> stringResource(R.string.status_ready) to RsColors.AccentBright

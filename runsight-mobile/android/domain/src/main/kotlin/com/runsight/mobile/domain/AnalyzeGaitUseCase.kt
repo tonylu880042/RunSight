@@ -86,6 +86,8 @@ class AnalyzeGaitUseCase(private val config: GaitConfig = GaitConfig()) {
     private var cosYaw = cos(Math.toRadians(config.cameraPosition.azimuthDeg(config.obliqueDeg))).takeIf { abs(it) >= 0.3 }
     private var sinYaw = sin(Math.toRadians(config.cameraPosition.azimuthDeg(config.obliqueDeg))).takeIf { abs(it) >= 0.3 }
     private var yawCalibrator = YawCalibrator()
+    private var modes = GaitModeTracker()
+    private var motion = MotionTracker()
     private var beltContact = BeltContactTracker()
     private var beltOriginX: Double? = null
     private var epoch = java.util.UUID.randomUUID().toString()
@@ -111,6 +113,8 @@ class AnalyzeGaitUseCase(private val config: GaitConfig = GaitConfig()) {
     }
 
     private fun discardWindow(keepView: Boolean = false) {
+        modes = GaitModeTracker()
+        motion = MotionTracker()
         missingPelvisSince = null
         if (samples.isEmpty()) return
         stepCount = 0
@@ -239,6 +243,9 @@ class AnalyzeGaitUseCase(private val config: GaitConfig = GaitConfig()) {
         detectExtremum(s, events)
         detectGesture(f, Side.LEFT, Halpe26.L_WRIST, ls, events)
         detectGesture(f, Side.RIGHT, Halpe26.R_WRIST, rs, events)
+        if (suggestedPosition == null) {
+            motion.observe(f, torsoPx, sinYaw, events.filterIsInstance<GaitStep>().firstOrNull(), beltContact.latestContact())
+        } else motion = MotionTracker()
         return events
     }
 
@@ -292,7 +299,12 @@ class AnalyzeGaitUseCase(private val config: GaitConfig = GaitConfig()) {
         val hipThreshold = if (config.cameraPosition.isFullMetrics) 65 else 50
         missingPelvisSince = if (config.cameraPosition.measuresLateral && stepCount >= 6 && suggestedPosition == null &&
             (drop == null || kotlin.math.floor(hip * 100 + 0.5) < hipThreshold)) missingPelvisSince ?: nowMs else null
+        val mode = modes.update(nowMs, recent.takeLast(4).map { it.valley.ts },
+            cadence?.takeIf { runnerLock == RunnerLock.LOCKED && suggestedPosition == null &&
+                min(torso, cadenceQuality) >= .5 && fresh.lastOrNull()?.let { nowMs - it.ts in 0..200 } == true },
+            vo, beltContact.modeSupport(nowMs)?.takeIf { quality { it.contactScore } >= .5 })
         return GaitMetrics(
+            gaitMode = mode,
             windowMs = config.windowMs,
             stepCount = stepCount,
             cadenceSpm = cadence,
@@ -312,6 +324,7 @@ class AnalyzeGaitUseCase(private val config: GaitConfig = GaitConfig()) {
             pelvisLimited = nowMs - (missingPelvisSince ?: nowMs) >= 600,
             framing = framing.result(nowMs), estimatedObliqueDeg = yawCalibrator.estimate(nowMs),
             metricConfidence = scores,
+            motion = if (runnerLock == RunnerLock.LOCKED && suggestedPosition == null) motion.snapshot(nowMs) else null,
         )
     }
 

@@ -81,6 +81,8 @@ public final class AnalyzeGaitUseCase {
     private var cosYaw: Double?
     private var sinYaw: Double?
     private var yawCalibrator = YawCalibrator()
+    private var modes = GaitModeTracker()
+    private var motion = MotionTracker()
     private var beltContact = BeltContactTracker()
     private var beltOriginX: Double?
     public private(set) var cameraEpoch = UUID().uuidString
@@ -105,6 +107,8 @@ public final class AnalyzeGaitUseCase {
     }
 
     private func discardWindow(keepView: Bool = false) {
+        modes = GaitModeTracker()
+        motion = MotionTracker()
         missingPelvisSince = nil
         guard !samples.isEmpty else { return }
         stepCount = 0
@@ -242,6 +246,9 @@ public final class AnalyzeGaitUseCase {
         detectExtremum(s, &events)
         detectGesture(f, .left, Halpe26.lWrist, ls, &events)
         detectGesture(f, .right, Halpe26.rWrist, rs, &events)
+        if suggestedPosition == nil {
+            motion.observe(f, torso: torsoPx, sinYaw: sinYaw, events: events, belt: beltContact.latestContact)
+        } else { motion = MotionTracker() }
         return events
     }
 
@@ -303,6 +310,11 @@ public final class AnalyzeGaitUseCase {
         } else {
             missingPelvisSince = nil
         }
+        let trusted = runnerLock == .locked && suggestedPosition == nil && min(torso, cadenceQuality) >= 0.5 &&
+            fresh.last.map { (0...200).contains(nowMs - $0.ts) } == true
+        let mode = modes.update(now: nowMs, steps: steps.suffix(4).map { $0.valley.ts },
+            spm: trusted ? cadence : nil, bounce: !vos.isEmpty ? average(vos) : nil,
+            supportMs: quality(\.contactScore) >= 0.5 ? beltContact.modeSupport(nowMs) : nil)
         return GaitMetrics(
             windowMs: config.windowMs,
             stepCount: stepCount,
@@ -322,7 +334,8 @@ public final class AnalyzeGaitUseCase {
             cameraEpoch: cameraEpoch, runnerLock: runnerLock, cameraMismatch: suggestedPosition != nil,
             pelvisLimited: nowMs - (missingPelvisSince ?? nowMs) >= 600,
             framing: framing.result(at: nowMs), estimatedObliqueDeg: yawCalibrator.estimate(at: nowMs),
-            metricConfidence: scores
+            metricConfidence: scores,
+            motion: runnerLock == .locked && suggestedPosition == nil ? motion.snapshot(nowMs) : nil, gaitMode: mode
         )
     }
 

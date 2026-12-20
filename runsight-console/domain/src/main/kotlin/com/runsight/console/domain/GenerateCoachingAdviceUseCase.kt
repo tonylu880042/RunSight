@@ -13,7 +13,7 @@ data class CoachingConfig(
     val recalibrationMs: Long = 5_000,
     val minRecalibrationSamples: Int = 20,
     val minConfidence: Double = 0.5,
-    /** 低於此速度視為健走／慢走暖身：凍結跑步基準計時且不發跑步姿態警報。 */
+    /** 舊手機未回報步態時，低於此速度視為健走／慢走暖身：凍結跑步基準計時且不發跑步姿態警報。 */
     val minRunningSpeedKmh: Double = 6.5,
     val cadenceMinSpm: Double = 170.0,
     /** 配速每變化 +1 km/h，個人基準預期步頻的自然偏移量（spm）。 */
@@ -59,6 +59,7 @@ data class CoachingOutput(
     val baseline: Baseline? = null,
     val recalibrating: Boolean = false,
     val runningS: Int = 0,
+    val gaitMode: GaitMode? = null,
 ) {
     val formDrift: Int get() = drifted.size
 }
@@ -78,8 +79,11 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
     var baselineSpeedKmh: Double? = null
         private set
     private var lastElapsedS = 0
-    private var walkingElapsedS = 0
-    private var wasWalking = false
+    private var excludedSeconds = 0
+    private var wasScoringPaused = false
+    private var mode: GaitMode? = null
+    private var modeAt = -1L
+    private var baselineMode: GaitMode? = null
     private val onsetMs = mutableMapOf<Issue, Long>()
     private var clearSinceMs: Long? = null
     private var active: CoachingAdvice? = null
@@ -103,13 +107,31 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
         val deltaS = (t.elapsedS - lastElapsedS).coerceAtLeast(0)
         lastElapsedS = t.elapsedS
 
-        val isWalking = t.status == WorkoutStatus.RUNNING && t.speedKmh < config.minRunningSpeedKmh
-        if (isWalking || wasWalking) walkingElapsedS += deltaS
-        wasWalking = isWalking
+        // A treadmill tick is not a new camera observation.
+        val measured = sample?.reliable(config.minConfidence)
+        if (measured != null) {
+            mode = measured.gaitMode
+            modeAt = nowMs
+        } else if (mode != null && nowMs - modeAt > 600) mode = GaitMode.UNKNOWN
+        val scoringPaused = t.status == WorkoutStatus.RUNNING && when (mode) {
+            null -> t.speedKmh < config.minRunningSpeedKmh
+            GaitMode.UNKNOWN, GaitMode.WALKING -> true
+            else -> t.speedKmh <= 0
+        }
+        if (scoringPaused || wasScoringPaused) excludedSeconds += deltaS
+        wasScoringPaused = scoringPaused
         val phase = phaseOf(t)
         fun output(speak: Boolean = false) = CoachingOutput(
-            phase, active, speak, drift, baseline, recalibrating, (t.elapsedS - walkingElapsedS).coerceAtLeast(0),
+            phase, active, speak, drift, baseline, recalibrating, (t.elapsedS - excludedSeconds).coerceAtLeast(0), mode,
         )
+        if (mode == GaitMode.SLOW_JOG || mode == GaitMode.RUNNING) {
+            if (baselineMode != null && mode != baselineMode) {
+                clearBaseline()
+                clearAdvice()
+                recalibrating = phase == SessionPhase.GUARDING
+            }
+            baselineMode = mode
+        }
         if (sample != null) {
             val camera = sample.camera
             val old = reference
@@ -121,15 +143,14 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
             }
             if (reference?.yawDeg == null) reference = camera
         }
-        if (isWalking || t.status != WorkoutStatus.RUNNING || lastSampleMs?.let { nowMs - it > 600 } == true) {
+        if (scoringPaused || t.status != WorkoutStatus.RUNNING || lastSampleMs?.let { nowMs - it > 600 } == true) {
             clearAdvice()
             if (recalibrating) clearBaseline()
             lastSampleMs = null
-            if (isWalking || t.status != WorkoutStatus.RUNNING) return output()
+            if (scoringPaused || t.status != WorkoutStatus.RUNNING) return output()
         }
-        if (sample == null) return output()
+        val m = measured ?: return output()
         lastSampleMs = nowMs
-        val m = sample.reliable(config.minConfidence)
         if (m.camera.conflicted || m.confidence !in config.minConfidence..1.0 ||
             (m.cadenceSpm == null && m.pelvicDropMaxDeg == null && m.trunkLeanDeg == null &&
                 m.verticalOscillationCm == null && m.balanceLeftPct == null && m.overstrideCm == null)) {
@@ -164,7 +185,7 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
 
     private fun phaseOf(t: TreadmillState): SessionPhase {
         if (t.status == WorkoutStatus.IDLE || t.status == WorkoutStatus.FINISHED) return SessionPhase.IDLE
-        val runningS = (t.elapsedS - walkingElapsedS).coerceAtLeast(0)
+        val runningS = (t.elapsedS - excludedSeconds).coerceAtLeast(0)
         return when {
             runningS < config.warmupEndS -> SessionPhase.WARMUP
             runningS < config.baselineEndS -> SessionPhase.BASELINE
@@ -258,8 +279,12 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
             if (over > config.overstrideMaxCm && stiffKnee) add(Issue.OVERSTRIDE)
         }
         // 慢跑（6.5–9 km/h）時生理步頻下限隨速度放寬（如 7 km/h 為 166 spm），9 km/h 以上維持 cadenceMinSpm（170 spm）。
-        val effectiveCadenceMin = min(config.cadenceMinSpm, 152.0 + t.speedKmh * 2.0)
-        m.cadenceSpm?.let { if (it < effectiveCadenceMin) add(Issue.CADENCE_LOW) }
+        if (mode == GaitMode.SLOW_JOG) {
+            if (Issue.CADENCE_LOW in worse) add(Issue.CADENCE_LOW)
+        } else {
+            val effectiveCadenceMin = min(config.cadenceMinSpm, 152.0 + t.speedKmh * 2.0)
+            m.cadenceSpm?.let { if (it < effectiveCadenceMin) add(Issue.CADENCE_LOW) }
+        }
         m.verticalOscillationCm?.let { vo ->
             if (vo > config.voMaxCm || Issue.VERTICAL_OSCILLATION_HIGH in worse) add(Issue.VERTICAL_OSCILLATION_HIGH)
         }
@@ -277,7 +302,7 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
     private fun adviceFor(issue: Issue, m: GaitMetrics, t: TreadmillState, nowMs: Long): CoachingAdvice {
         fun advice(speed: Double? = null, incline: Double? = null, direction: Int = 0, side: Side? = null) =
             CoachingAdvice(issue, nowMs, t.speedKmh, t.inclinePct, speed, incline, direction, side,
-                issue == Issue.ASYMMETRY && m.groundContactMs != null)
+                issue == Issue.ASYMMETRY && m.groundContactMs != null, slowJog = mode == GaitMode.SLOW_JOG)
         val slower = (t.speedKmh - config.speedStepKmh).coerceAtLeast(0.0)
         return when (issue) {
             Issue.FORM_FATIGUE -> advice(speed = slower)
@@ -347,8 +372,11 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
         recalibrating = false
         lastSampleMs = null
         lastElapsedS = 0
-        walkingElapsedS = 0
-        wasWalking = false
+        excludedSeconds = 0
+        wasScoringPaused = false
+        mode = null
+        modeAt = -1L
+        baselineMode = null
         lastSpokeMs = null
     }
 }

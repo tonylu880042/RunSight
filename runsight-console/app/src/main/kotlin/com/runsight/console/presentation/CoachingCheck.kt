@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.runsight.console.R
 import com.runsight.console.domain.CameraPosition
 import com.runsight.console.domain.CameraSetup
+import com.runsight.console.domain.GaitMode
 import com.runsight.console.domain.CoachingConfig
 import com.runsight.console.domain.CoachingMetric
 import com.runsight.console.domain.SessionPhase
@@ -57,8 +58,13 @@ internal fun CoachUi.consoleGuide(config: CoachingConfig): ConsoleGuide? {
         metrics.confidence < config.minConfidence -> CameraSetup("waiting", "unknown", null, emptySet())
         else -> return null // legacy phone with no setup field
     }
+    val scoring = when (coaching.gaitMode) {
+        GaitMode.WALKING, GaitMode.UNKNOWN -> false
+        GaitMode.SLOW_JOG, GaitMode.RUNNING -> true
+        null -> (treadmill?.speedKmh ?: 0.0) >= config.minRunningSpeedKmh
+    }
     val fatigue = status == WorkoutStatus.RUNNING && coaching.phase == SessionPhase.GUARDING &&
-        !coaching.recalibrating && treadmill.speedKmh >= config.minRunningSpeedKmh &&
+        !coaching.recalibrating && scoring &&
         report.canMonitorFatigue(coaching.baseline, config.fatigueMinSignals)
     return ConsoleGuide(status == WorkoutStatus.IDLE || status == WorkoutStatus.PAUSED || status == null,
         metrics?.camera?.position, report, fatigue)

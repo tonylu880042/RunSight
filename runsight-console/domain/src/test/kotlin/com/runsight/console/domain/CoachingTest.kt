@@ -7,6 +7,73 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CoachingTest {
+    @Test fun walkingAndJoggingOverrideBeltSpeedAndNeverShareRunningBaseline() {
+        val coach = GenerateCoachingAdviceUseCase()
+        fun tick(ms: Long, mode: GaitMode, speed: Double, spm: Double) =
+            coach(good.copy(gaitMode = mode, cadenceSpm = spm), treadmill(ms).copy(speedKmh = speed), ms)
+        for (ms in 0L..10000L step 100) {
+            val out = tick(ms, GaitMode.WALKING, 7.0, 124.0)
+            assertEquals(0, out.runningS)
+            assertNull(out.advice)
+        }
+        for (ms in 10100L..106000L step 100) {
+            val out = tick(ms, GaitMode.SLOW_JOG, 5.5, 148.0)
+            assertNull(out.advice)
+            assertFalse(out.speak)
+        }
+        assertEquals(148.0, coach.baseline?.cadenceSpm)
+        var alerts = 0
+        for (ms in 106100L..110000L step 100) {
+            val out = tick(ms, GaitMode.SLOW_JOG, 5.5, 137.0)
+            if (out.speak) {
+                assertEquals(Issue.CADENCE_LOW, out.advice?.issue)
+                assertTrue(out.advice!!.slowJog)
+                alerts++
+            }
+        }
+        assertEquals(1, alerts)
+        val walk = tick(110100, GaitMode.WALKING, 7.0, 130.0)
+        assertNull(walk.advice)
+        assertEquals(walk.runningS, coach(null, treadmill(111000), 111000).runningS)
+        val run = tick(111100, GaitMode.RUNNING, 8.0, 175.0)
+        assertTrue(run.recalibrating)
+        assertNull(run.baseline)
+        assertNull(run.advice)
+        for (ms in 111200L..117000L step 100) tick(ms, GaitMode.RUNNING, 8.0, 175.0)
+        assertEquals(175.0, coach.baseline?.cadenceSpm)
+        val lost = coach(good.copy(gaitMode = GaitMode.RUNNING, confidence = .1), treadmill(117100), 117100)
+        assertEquals(GaitMode.UNKNOWN, lost.gaitMode)
+        assertFalse(lost.speak)
+        assertEquals(lost.runningS, tick(120000, GaitMode.UNKNOWN, 10.0, 175.0).runningS)
+    }
+
+    @Test fun slowStartAndRecoveryPauseTheClockAtTheBoundary() {
+        val coach = GenerateCoachingAdviceUseCase()
+        fun at(s: Long, speed: Double) = coach(good, treadmill(s*1000).copy(speedKmh = speed), s*1000)
+        assertEquals(0, at(60, 6.4).runningS)
+        assertEquals(0, at(61, 6.5).runningS)
+        assertEquals(30, at(91, 6.5).runningS)
+        val walk = at(100, 4.0)
+        assertFalse(walk.speak)
+        assertNull(walk.advice)
+        assertEquals(30, at(110, 7.0).runningS)
+        assertEquals(31, at(111, 7.0).runningS)
+    }
+
+    @Test fun avatarClockUsesRelativeTimeAndRejectsReplay() {
+        val clock = MotionClock()
+        val hit = MotionSample.Contact(Side.LEFT, 9900, true)
+        val m = MotionSample(10000, List(6) { null }, true, hit)
+        clock.accept(m, 120.0, 100)
+        assertEquals(.6f, clock.phase, .001f)
+        assertTrue(clock.advance(200))
+        assertEquals(.7f, clock.phase, .001f)
+        clock.accept(m, 120.0, 440)
+        assertFalse(clock.advance(451))
+        assertFalse(clock.rail)
+        assertFalse(clock.anchored)
+    }
+
     private val good = GaitMetrics(
         cadenceSpm = 175.0,
         verticalOscillationCm = 8.0,

@@ -29,6 +29,18 @@ struct BeltContactTracker: Sendable {
         rightFoot.observe(f, cmPerPx: cmPerPx, sinYaw: sinYaw, heightCm: heightCm, minScore: minScore, windowMs: windowMs)
     }
 
+    // Keep long walking stances separate from the reported running metrics.
+    func modeSupport(_ now: Int64) -> Double? {
+        guard let l = leftFoot.modeStance, let r = rightFoot.modeStance,
+              (0...1800).contains(now - l.0), (0...1800).contains(now - r.0),
+              max(l.1, r.1) <= min(l.1, r.1) * 1.5 else { return nil }
+        return (l.1 + r.1) / 2
+    }
+
+    var latestContact: LiveMotion.Contact? {
+        [leftFoot.hit, rightFoot.hit].compactMap { $0 }.max { $0.time < $1.time }
+    }
+
     func latestStrikePattern(for foot: Side) -> StrikePattern? {
         foot == .left ? leftFoot.lastStrike : rightFoot.lastStrike
     }
@@ -72,6 +84,9 @@ private struct FootAnalyzer: Sendable {
 
     private var previousFrame: PoseFrame?
     private var inStance = false
+    private(set) var hit: LiveMotion.Contact?
+    private(set) var modeStance: (Int64, Double)?
+    private var continuous = false
     private var touchdownMs: Double = 0
     private var icOverstrideCm: Double?
     private var icKneeFlexionDeg: Double?
@@ -93,6 +108,8 @@ private struct FootAnalyzer: Sendable {
 
         let prior = previousFrame
         previousFrame = f
+        let adjacent = prior.map { (1...150).contains(f.tsMs - $0.tsMs) } ?? false
+        if !adjacent { continuous = false; modeStance = nil }
         let fx = (heel.x + toe.x) / 2
         let fy = max(heel.y, toe.y)
 
@@ -123,11 +140,13 @@ private struct FootAnalyzer: Sendable {
 
         if !inStance && onGround {
             inStance = true
+            continuous = adjacent
             touchdownMs = Self.interpolateCrossing(
                 t0: Double(immediatePrev.ts), h0: immediatePrev.heightCm ?? (hNow + 2.0),
                 t1: Double(f.tsMs), h1: hNow, threshold: Self.contactThresholdCm
             )
             // 觸地瞬間判定著地型態：大拇指離地高度 − 腳跟離地高度。
+            if touchdownMs.isFinite { hit = LiveMotion.Contact(foot: side, time: Int64(touchdownMs), belt: true) }
             let heelH = ((line.slope * heel.x + line.intercept) - heel.y) * cmPerPx
             let toeH = ((line.slope * toe.x + line.intercept) - toe.y) * cmPerPx
             let diff = toeH - heelH
@@ -152,6 +171,7 @@ private struct FootAnalyzer: Sendable {
                 t1: Double(f.tsMs), h1: max(hNow, Self.contactThresholdCm + 0.5), threshold: Self.contactThresholdCm
             )
             let gct = toeOffMs - touchdownMs
+            modeStance = continuous && (110.0...950.0).contains(gct) ? (f.tsMs, gct) : nil
             if (110.0...420.0).contains(gct) {
                 stances.append(.init(
                     endTs: f.tsMs,

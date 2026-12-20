@@ -19,7 +19,7 @@ fun Context.adviceText(a: CoachingAdvice): String {
         }, slower)
         Issue.CHECK_SIDE_VIEW -> getString(R.string.advice_check_side)
         Issue.OVERSTRIDE -> getString(R.string.advice_overstride)
-        Issue.CADENCE_LOW -> getString(R.string.advice_cadence_low)
+        Issue.CADENCE_LOW -> getString(if (a.slowJog) R.string.jog_rhythm else R.string.advice_cadence_low)
         Issue.VERTICAL_OSCILLATION_HIGH -> getString(R.string.advice_bounce, steeper)
         Issue.TRUNK_LEAN -> getString(if (a.direction < 0) R.string.advice_lean_back else R.string.advice_lean_forward)
         Issue.BELT_DRIFT -> getString(if (a.direction < 0) R.string.advice_belt_back else R.string.advice_belt_forward)

@@ -105,4 +105,18 @@
     <string name="setup_front_right">Front-right</string>
     <string name="setup_back_right">Back-right</string>
     <string name="setup_camera">Camera</string>
+    <string name="chip_low_speed">LOW SPEED</string>
+    <string name="low_speed">Low speed · Form scoring paused below %1$.1f km/h</string>
+    <string name="motion_estimated">Illustrative motion</string>
+    <string name="rail_hold">Possible rail hold</string>
+    <string name="live_foot">Foot %1$s</string>
+    <string name="live_belt">Belt Δ %1$s</string>
+    <string name="walking">Walking</string>
+    <string name="slow_jog">Slow Jog</string>
+    <string name="detecting">Detecting gait</string>
+    <string name="walk_chip">Run scoring paused</string>
+    <string name="walk_rhythm">Keep a comfortable walking rhythm.</string>
+    <string name="walk_rail">Possible rail hold · Arm swing may be limited.</string>
+    <string name="detect_hint">Keep moving naturally while we check your gait.</string>
+    <string name="jog_rhythm">Ease back into your usual jogging rhythm.</string>
 </resources>

@@ -17,6 +17,42 @@ import kotlin.test.assertTrue
  * 依真實方位角 α 投影到 2D 相機畫面，與 iOS `AnalyzeGaitTests.swift` 一致驗證全部 8 個拍攝位置。
  */
 class AnalyzeGaitTest {
+    @Test fun fullEngineRecognizesDifferentStepPeriodsAndExpires() {
+        for ((spm, expected) in listOf(110 to GaitMode.WALKING, 150 to GaitMode.SLOW_JOG, 180 to GaitMode.RUNNING)) {
+            val engine = AnalyzeGaitUseCase(GaitConfig(cameraPosition = CameraPosition.BACK))
+            for (t in 0L..8000L step 20L) {
+                val pose = frame(t * spm / 180, CameraPosition.BACK)
+                engine.process(PoseFrame(t, pose.keypoints))
+                if (t % 100 == 0L) engine.snapshot(t)
+            }
+            assertEquals(expected, engine.snapshot(8000).gaitMode)
+            assertEquals(GaitMode.UNKNOWN, engine.snapshot(8800).gaitMode)
+        }
+    }
+
+    @Test fun motionUsesOnlyRecentObservations() {
+        val tracker = MotionTracker()
+        val hit = LiveMotion.Contact(Side.LEFT, 820, true)
+        for (t in 0L..900L step 100L) {
+            val pts = frame(t, CameraPosition.BACK_LEFT).keypoints.toMutableList()
+            pts[9] = Keypoint(370f, 500f, .9f)
+            pts[10] = Keypoint(380f, 501f, .9f)
+            tracker.observe(PoseFrame(t, pts), 100.0+t/20, -.7, null, hit)
+        }
+        val m = tracker.snapshot(900)!!
+        assertEquals(true, m.rail)
+        assertEquals(hit, m.contact)
+        assertEquals(6, m.channels.size)
+        assertTrue(m.channels[2] != null)
+        assertNull(m.channels[5])
+        assertNull(tracker.snapshot(1101))
+        tracker.observe(frame(1250, CameraPosition.BACK), 100.0, null, null, null)
+        val reset = tracker.snapshot(1250)!!
+        assertTrue(reset.channels.all { it == null })
+        assertNull(reset.contact)
+        assertNull(reset.rail)
+    }
+
     @Test fun setupChecksRawBoundsAndRejectsStaleFrames() {
         val pts = frame(0, CameraPosition.BACK_LEFT).keypoints.toMutableList()
         pts[17] = Keypoint(400f, 420f, 0.8f)

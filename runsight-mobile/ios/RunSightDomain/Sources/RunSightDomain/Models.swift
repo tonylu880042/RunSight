@@ -147,6 +147,8 @@ public struct GaitMetrics: Sendable {
     let pelvisLimited: Bool
     public let framing: Framing
     public let estimatedObliqueDeg: Double?
+    public let motion: LiveMotion?
+    public let gaitMode: GaitMode
     public let metricConfidence: [String: Double]
 
     public init(
@@ -169,7 +171,7 @@ public struct GaitMetrics: Sendable {
         runnerLock: RunnerLock = .locked,
         cameraMismatch: Bool,
         pelvisLimited: Bool = false, framing: Framing = .unknown, estimatedObliqueDeg: Double? = nil,
-        metricConfidence: [String: Double]
+        metricConfidence: [String: Double], motion: LiveMotion? = nil, gaitMode: GaitMode = .unknown
     ) {
         self.windowMs = windowMs
         self.stepCount = stepCount
@@ -192,6 +194,8 @@ public struct GaitMetrics: Sendable {
         self.pelvisLimited = pelvisLimited
         self.framing = framing
         self.estimatedObliqueDeg = estimatedObliqueDeg
+        self.motion = motion
+        self.gaitMode = gaitMode
         self.metricConfidence = metricConfidence
     }
 }
