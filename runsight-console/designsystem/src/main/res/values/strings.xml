@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rs_target_prefix">Target → %1$s</string>
+    <string name="rs_pelvic_drop">%1$s</string>
+    <string name="rs_trunk_lean">%1$s</string>
+    <string name="rs_bounce">%1$s</string>
+    <string name="rs_cadence">%1$s</string>
+    <string name="rs_foot_ok">OK</string>
+    <string name="rs_foot_cross">Crossover</string>
+    <string name="rs_foot_none">--</string>
+    <string name="rs_belt">BELT  %1$s</string>
+    <string name="rs_belt_center">Center</string>
+    <string name="rs_belt_back">Too far back</string>
+    <string name="rs_belt_forward">Too far forward</string>
+</resources>

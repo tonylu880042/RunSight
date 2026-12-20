@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rs_target_prefix">建議 → %1$s</string>
+    <string name="rs_pelvic_drop">骨盆下沉 %1$s</string>
+    <string name="rs_trunk_lean">前傾 %1$s</string>
+    <string name="rs_bounce">彈跳 %1$s</string>
+    <string name="rs_cadence">步頻 %1$s</string>
+    <string name="rs_foot_ok">落點 OK</string>
+    <string name="rs_foot_cross">落點 交叉</string>
+    <string name="rs_foot_none">落點 --</string>
+    <string name="rs_belt">BELT 跑帶  %1$s</string>
+    <string name="rs_belt_center">中間</string>
+    <string name="rs_belt_back">偏後</string>
+    <string name="rs_belt_forward">偏前</string>
+</resources>

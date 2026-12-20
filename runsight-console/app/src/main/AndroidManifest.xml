@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- targetSdk ≥ 30 必填，漏掉時 bindService() 會靜默回傳 false。 -->
+    <queries>
+        <package android:name="com.ucare.fitos" />
+    </queries>
+
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:label="RunSight"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity
+            android:name=".presentation.MainActivity"
+            android:exported="true"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

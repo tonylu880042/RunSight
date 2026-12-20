@@ -1,0 +1,18 @@
+[package]
+name = "runsight_relay"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = { version = "0.8.9", features = ["ws"] }
+futures-util = "0.3.34"
+serde_json = "1.0.151"
+tokio = { version = "1.53.1", features = ["full"] }
+
+[dev-dependencies]
+tokio-tungstenite = { version = "0.30.0", features = ["native-tls"] }
+
+# panic 直接結束，由 systemd 重啟；房間都在記憶體，重啟後兩端會自動重連。
+[profile.release]
+panic = "abort"
+strip = true

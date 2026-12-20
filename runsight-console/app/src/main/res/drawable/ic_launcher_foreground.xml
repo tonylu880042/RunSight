@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RunSight：向前看的眼睛（sight）＋左側速度線（run）。108dp 畫布，內容落在中央安全區。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 縮到 0.75 讓內容落在 66dp 安全區內，各種遮罩形狀都不會切到。 -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.75" android:scaleY="0.75">
+    <!-- 速度線 -->
+    <path android:pathData="M23,46.5 L30,46.5 M19,54 L28,54 M23,61.5 L30,61.5"
+        android:strokeColor="#9CA3AF" android:strokeWidth="3.5" android:strokeLineCap="round" />
+    <!-- 眼形 -->
+    <path android:pathData="M33,54 Q60,28 87,54 Q60,80 33,54 Z"
+        android:strokeColor="#5AA0E8" android:strokeWidth="5" android:strokeLineJoin="round" />
+    <!-- 虹膜 -->
+    <path android:fillColor="#2D6AB0" android:pathData="M60,43 a11,11 0 1,1 0,22 a11,11 0 1,1 0,-22 Z" />
+    <!-- 瞳孔偏前：看向前方 -->
+    <path android:fillColor="#FFFFFF" android:pathData="M63,49.5 a4.5,4.5 0 1,1 0,9 a4.5,4.5 0 1,1 0,-9 Z" />
+    </group>
+</vector>

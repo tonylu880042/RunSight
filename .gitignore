@@ -1,0 +1,15 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+.build/
+.swiftpm/
+xcuserdata/
+.venv/
+tools/pose_eval/out/
+
+# Local recordings and distribution packages
+/sample_video/
+/dist/
