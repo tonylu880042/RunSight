@@ -1,0 +1,458 @@
+{
+  "version": "1.0",
+  "default_job": {
+    "group": "rail",
+    "locale": "en-US",
+    "expected_files": 4
+  },
+  "instructions": "Filter by job. Speak only spoken_text, exactly once. Use the specified locale. Deliver individual files under the relative path. Never narrate metadata. Do not overwrite existing assets.",
+  "format": {
+    "container": "m4a",
+    "codec": "AAC-LC",
+    "sample_rate_hz": 24000,
+    "channels": 1,
+    "target_bitrate_bps": 96000
+  },
+  "clips": [
+    {
+      "id": "coach_rail_single",
+      "group": "rail",
+      "locale": "en-US",
+      "context_zh": "持續單手扶握，左右共用",
+      "path": "voice/en/coach_rail_single.m4a",
+      "text": "Keep your shoulders relaxed and your posture upright.",
+      "spoken_text": "Keep your shoulders relaxed and your posture upright.",
+      "delivery": "calm, reassuring"
+    },
+    {
+      "id": "coach_rail_single",
+      "group": "rail",
+      "locale": "zh-TW",
+      "context_zh": "持續單手扶握，左右共用",
+      "path": "voice/zh-rTW/coach_rail_single.m4a",
+      "text": "放鬆肩膀，保持身體直立。",
+      "spoken_text": "放鬆肩膀，保持身體直立。",
+      "delivery": "calm, reassuring"
+    },
+    {
+      "id": "coach_rail_both",
+      "group": "rail",
+      "locale": "en-US",
+      "context_zh": "持續雙手扶握",
+      "path": "voice/en/coach_rail_both.m4a",
+      "text": "If you feel comfortable, try a slower pace and let your arms swing naturally.",
+      "spoken_text": "If you feel comfortable, try a slower pace and let your arms swing naturally.",
+      "delivery": "gentle, conditional"
+    },
+    {
+      "id": "coach_rail_both",
+      "group": "rail",
+      "locale": "zh-TW",
+      "context_zh": "持續雙手扶握",
+      "path": "voice/zh-rTW/coach_rail_both.m4a",
+      "text": "如果覺得舒適，可以放慢速度，讓手臂自然擺動。",
+      "spoken_text": "如果覺得舒適，可以放慢速度，讓手臂自然擺動。",
+      "delivery": "gentle, conditional"
+    },
+    {
+      "id": "coach_rail_sustained",
+      "group": "rail",
+      "locale": "en-US",
+      "context_zh": "長時間扶握，單手或雙手",
+      "path": "voice/en/coach_rail_sustained.m4a",
+      "text": "Consider reducing your speed to a more comfortable pace.",
+      "spoken_text": "Consider reducing your speed to a more comfortable pace.",
+      "delivery": "calm, reassuring"
+    },
+    {
+      "id": "coach_rail_sustained",
+      "group": "rail",
+      "locale": "zh-TW",
+      "context_zh": "長時間扶握，單手或雙手",
+      "path": "voice/zh-rTW/coach_rail_sustained.m4a",
+      "text": "可以考慮放慢速度，調整到更舒適的節奏。",
+      "spoken_text": "可以考慮放慢速度，調整到更舒適的節奏。",
+      "delivery": "calm, reassuring"
+    },
+    {
+      "id": "coach_rail_recovery",
+      "group": "rail",
+      "locale": "en-US",
+      "context_zh": "已確認恢復自然擺臂",
+      "path": "voice/en/coach_rail_recovery.m4a",
+      "text": "Nice work. Keep that natural arm swing.",
+      "spoken_text": "Nice work. Keep that natural arm swing.",
+      "delivery": "warm, understated"
+    },
+    {
+      "id": "coach_rail_recovery",
+      "group": "rail",
+      "locale": "zh-TW",
+      "context_zh": "已確認恢復自然擺臂",
+      "path": "voice/zh-rTW/coach_rail_recovery.m4a",
+      "text": "做得很好，保持自然擺臂。",
+      "spoken_text": "做得很好，保持自然擺臂。",
+      "delivery": "warm, understated"
+    },
+    {
+      "id": "coach_fatigue",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "整體跑姿疲勞",
+      "path": "voice/en/coach_fatigue.m4a",
+      "text": "Form is slipping. Relax your shoulders. Slow down 0.5 kilometers per hour.",
+      "spoken_text": "Form is slipping. Relax your shoulders. Slow down zero point five kilometers per hour.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_fatigue",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "整體跑姿疲勞",
+      "path": "voice/zh-rTW/coach_fatigue.m4a",
+      "text": "跑姿開始走樣，放鬆肩膀，建議降速 0.5 公里。",
+      "spoken_text": "跑姿開始走樣，放鬆肩膀，建議降速 零點五公里。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_pelvic_drop",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "骨盆下沉，支撐側不明",
+      "path": "voice/en/coach_pelvic_drop.m4a",
+      "text": "Hips are dropping. Engage your glutes. Slow down 0.5 kilometers per hour.",
+      "spoken_text": "Hips are dropping. Engage your glutes. Slow down zero point five kilometers per hour.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_pelvic_drop",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "骨盆下沉，支撐側不明",
+      "path": "voice/zh-rTW/coach_pelvic_drop.m4a",
+      "text": "骨盆下沉，收緊臀部，建議降速 0.5 公里。",
+      "spoken_text": "骨盆下沉，收緊臀部，建議降速 零點五公里。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_drop_left_support",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "左腳支撐，右髖下沉",
+      "path": "voice/en/coach_drop_left_support.m4a",
+      "text": "Right hip drops on left support. Slow down 0.5 kilometers per hour.",
+      "spoken_text": "Right hip drops on left support. Slow down zero point five kilometers per hour.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_drop_left_support",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "左腳支撐，右髖下沉",
+      "path": "voice/zh-rTW/coach_drop_left_support.m4a",
+      "text": "左腳支撐時右髖下沉，建議降速 0.5 公里。",
+      "spoken_text": "左腳支撐時右髖下沉，建議降速 零點五公里。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_drop_right_support",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "右腳支撐，左髖下沉",
+      "path": "voice/en/coach_drop_right_support.m4a",
+      "text": "Left hip drops on right support. Slow down 0.5 kilometers per hour.",
+      "spoken_text": "Left hip drops on right support. Slow down zero point five kilometers per hour.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_drop_right_support",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "右腳支撐，左髖下沉",
+      "path": "voice/zh-rTW/coach_drop_right_support.m4a",
+      "text": "右腳支撐時左髖下沉，建議降速 0.5 公里。",
+      "spoken_text": "右腳支撐時左髖下沉，建議降速 零點五公里。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_check_side",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "斜角觀察到軀幹變化",
+      "path": "voice/en/coach_check_side.m4a",
+      "text": "Trunk position changed. Check from a side view.",
+      "spoken_text": "Trunk position changed. Check from a side view.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_check_side",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "斜角觀察到軀幹變化",
+      "path": "voice/zh-rTW/coach_check_side.m4a",
+      "text": "軀幹姿態有變化，請從正側面確認前傾角度。",
+      "spoken_text": "軀幹姿態有變化，請從正側面確認前傾角度。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_overstride",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "跨步過大",
+      "path": "voice/en/coach_overstride.m4a",
+      "text": "Overstriding. Land closer under your hips with soft knees.",
+      "spoken_text": "Overstriding. Land closer under your hips with soft knees.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_overstride",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "跨步過大",
+      "path": "voice/zh-rTW/coach_overstride.m4a",
+      "text": "跨步過大，讓腳落在臀部下方、膝蓋微彎吸震。",
+      "spoken_text": "跨步過大，讓腳落在臀部下方、膝蓋微彎吸震。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_cadence_low",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "跑步步頻偏低",
+      "path": "voice/en/coach_cadence_low.m4a",
+      "text": "Cadence is low. Shorter, quicker steps.",
+      "spoken_text": "Cadence is low. Shorter, quicker steps.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_cadence_low",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "跑步步頻偏低",
+      "path": "voice/zh-rTW/coach_cadence_low.m4a",
+      "text": "步頻偏低，縮小步幅、加快腳步。",
+      "spoken_text": "步頻偏低，縮小步幅、加快腳步。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_jog_rhythm",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "慢跑節奏偏離基準",
+      "path": "voice/en/coach_jog_rhythm.m4a",
+      "text": "Ease back into your usual jogging rhythm.",
+      "spoken_text": "Ease back into your usual jogging rhythm.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_jog_rhythm",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "慢跑節奏偏離基準",
+      "path": "voice/zh-rTW/coach_jog_rhythm.m4a",
+      "text": "請逐漸回到平常的慢跑節奏。",
+      "spoken_text": "請逐漸回到平常的慢跑節奏。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_bounce",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "上下振幅偏高",
+      "path": "voice/en/coach_bounce.m4a",
+      "text": "Too much bounce. Brace your core. Raise incline 1 percent.",
+      "spoken_text": "Too much bounce. Brace your core. Raise incline one percent.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_bounce",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "上下振幅偏高",
+      "path": "voice/zh-rTW/coach_bounce.m4a",
+      "text": "上下彈跳過大，收緊核心，建議坡度加 1%。",
+      "spoken_text": "上下彈跳過大，收緊核心，建議坡度加 百分之一。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_lean_forward",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "前傾過多",
+      "path": "voice/en/coach_lean_forward.m4a",
+      "text": "Leaning too far. Chest up, don't bend at the waist.",
+      "spoken_text": "Leaning too far. Chest up, don't bend at the waist.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_lean_forward",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "前傾過多",
+      "path": "voice/zh-rTW/coach_lean_forward.m4a",
+      "text": "上身前傾過多，挺胸抬頭，不要彎腰。",
+      "spoken_text": "上身前傾過多，挺胸抬頭，不要彎腰。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_lean_back",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "後仰",
+      "path": "voice/en/coach_lean_back.m4a",
+      "text": "Leaning back. Lean slightly forward from the ankles.",
+      "spoken_text": "Leaning back. Lean slightly forward from the ankles.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_lean_back",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "後仰",
+      "path": "voice/zh-rTW/coach_lean_back.m4a",
+      "text": "身體後仰，從腳踝微微前傾。",
+      "spoken_text": "身體後仰，從腳踝微微前傾。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_belt_back",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "跑帶位置偏後",
+      "path": "voice/en/coach_belt_back.m4a",
+      "text": "Drifting back. Move to the middle of the belt.",
+      "spoken_text": "Drifting back. Move to the middle of the belt.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_belt_back",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "跑帶位置偏後",
+      "path": "voice/zh-rTW/coach_belt_back.m4a",
+      "text": "往後退了，往跑帶中間跑。",
+      "spoken_text": "往後退了，往跑帶中間跑。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_belt_forward",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "跑帶位置偏前",
+      "path": "voice/en/coach_belt_forward.m4a",
+      "text": "Too far forward. Ease back a little.",
+      "spoken_text": "Too far forward. Ease back a little.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_belt_forward",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "跑帶位置偏前",
+      "path": "voice/zh-rTW/coach_belt_forward.m4a",
+      "text": "太靠前了，稍微往後一點。",
+      "spoken_text": "太靠前了，稍微往後一點。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_asymmetry",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "左右不對稱，側別不明",
+      "path": "voice/en/coach_asymmetry.m4a",
+      "text": "Uneven stride. Keep both feet on the same rhythm.",
+      "spoken_text": "Uneven stride. Keep both feet on the same rhythm.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_asymmetry",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "左右不對稱，側別不明",
+      "path": "voice/zh-rTW/coach_asymmetry.m4a",
+      "text": "左右步伐不對稱，注意兩腳節奏一致。",
+      "spoken_text": "左右步伐不對稱，注意兩腳節奏一致。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_long_contact_left",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "左腳觸地時間較長",
+      "path": "voice/en/coach_long_contact_left.m4a",
+      "text": "Left foot stays on the belt longer. Keep an even rhythm.",
+      "spoken_text": "Left foot stays on the belt longer. Keep an even rhythm.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_long_contact_left",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "左腳觸地時間較長",
+      "path": "voice/zh-rTW/coach_long_contact_left.m4a",
+      "text": "左腳觸地時間較長，注意兩腳節奏一致。",
+      "spoken_text": "左腳觸地時間較長，注意兩腳節奏一致。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_long_contact_right",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "右腳觸地時間較長",
+      "path": "voice/en/coach_long_contact_right.m4a",
+      "text": "Right foot stays on the belt longer. Keep an even rhythm.",
+      "spoken_text": "Right foot stays on the belt longer. Keep an even rhythm.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_long_contact_right",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "右腳觸地時間較長",
+      "path": "voice/zh-rTW/coach_long_contact_right.m4a",
+      "text": "右腳觸地時間較長，注意兩腳節奏一致。",
+      "spoken_text": "右腳觸地時間較長，注意兩腳節奏一致。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_long_step_left",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "跨到左腳的步時較長",
+      "path": "voice/en/coach_long_step_left.m4a",
+      "text": "The step to your left foot takes longer. Keep an even rhythm.",
+      "spoken_text": "The step to your left foot takes longer. Keep an even rhythm.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_long_step_left",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "跨到左腳的步時較長",
+      "path": "voice/zh-rTW/coach_long_step_left.m4a",
+      "text": "跨到左腳的步時較長，注意兩腳節奏一致。",
+      "spoken_text": "跨到左腳的步時較長，注意兩腳節奏一致。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_long_step_right",
+      "group": "core",
+      "locale": "en-US",
+      "context_zh": "跨到右腳的步時較長",
+      "path": "voice/en/coach_long_step_right.m4a",
+      "text": "The step to your right foot takes longer. Keep an even rhythm.",
+      "spoken_text": "The step to your right foot takes longer. Keep an even rhythm.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_long_step_right",
+      "group": "core",
+      "locale": "zh-TW",
+      "context_zh": "跨到右腳的步時較長",
+      "path": "voice/zh-rTW/coach_long_step_right.m4a",
+      "text": "跨到右腳的步時較長，注意兩腳節奏一致。",
+      "spoken_text": "跨到右腳的步時較長，注意兩腳節奏一致。",
+      "delivery": "clear, upbeat, supportive"
+    }
+  ]
+}
