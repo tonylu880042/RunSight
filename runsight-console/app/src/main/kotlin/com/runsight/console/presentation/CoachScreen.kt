@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.runsight.console.domain.CoachingConfig
+import com.runsight.console.domain.CoachingMode
 import com.runsight.console.domain.GaitMode
 import com.runsight.console.domain.Issue
 import com.runsight.console.domain.SessionPhase
@@ -130,7 +131,16 @@ fun CoachScreen(ui: CoachUi, vm: CoachViewModel, onClose: () -> Unit) {
                 "■  Stop", ActionStyle.DANGER,
                 enabled = running || t?.status == WorkoutStatus.PAUSED, onClick = vm::stop, modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(150.dp))
+            val trainMode = ui.coachingMode == CoachingMode.TRAIN
+            ActionButton(
+                stringResource(if (trainMode) R.string.mode_train else R.string.mode_guard),
+                if (trainMode) ActionStyle.PRIMARY else ActionStyle.NEUTRAL,
+                enabled = true,
+                onClick = vm::toggleCoachingMode,
+                modifier = Modifier.width(150.dp),
+                sub = stringResource(if (trainMode) R.string.mode_train_sub else R.string.mode_guard_sub),
+                textSize = 18.sp,
+            )
         }
     }
 }
@@ -139,6 +149,10 @@ fun CoachScreen(ui: CoachUi, vm: CoachViewModel, onClose: () -> Unit) {
 @Composable
 private fun CoachPanel(ui: CoachUi, pairUri: String?, modifier: Modifier) = RsPanel(modifier) {
     if (ui.peer == null && pairUri != null) return@RsPanel PairPanel(pairUri, ui.online, Modifier.fillMaxSize())
+    val summary = ui.coaching.summary
+    if (ui.treadmill?.status == WorkoutStatus.FINISHED && summary != null) {
+        return@RsPanel RunSummaryPanel(summary, Modifier.fillMaxSize())
+    }
     val m = ui.metrics
     val phase = ui.coaching.phase
     val advice = ui.coaching.advice

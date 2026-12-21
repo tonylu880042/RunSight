@@ -62,6 +62,8 @@ data class CoachingOutput(
     val gaitMode: GaitMode? = null,
     val railSpeech: RailCue? = null,
     val activeRailSpeech: RailCue? = null,
+    /** 跑步結束（FINISHED）時的單次跑姿摘要。 */
+    val summary: RunSummary? = null,
 ) {
     val formDrift: Int get() = drifted.size
 }
@@ -113,15 +115,41 @@ class GenerateCoachingAdviceUseCase(
     private var recalibrating = false
     private val directions = mutableMapOf<Issue, Pair<Int, Side?>>()
 
+    // 單次跑步統計（供 FINISHED 時產生 RunSummary）
+    private var guardedMs = 0L
+    private var goodFormMs = 0L
+    private var lastGuardedTickMs: Long? = null
+    private var firstFatigueAtS: Int? = null
+    private val issueCounts = mutableMapOf<Issue, Int>()
+    private var lastDistanceM: Double? = null
+    private var lastCoachingMode: CoachingMode = CoachingMode.GUARD
+    private var lastSummary: RunSummary? = null
+
     // null 是機台或落點更新；明確的低信心封包才表示追蹤中斷。
-    operator fun invoke(sample: GaitMetrics?, t: TreadmillState, nowMs: Long): CoachingOutput {
-        if (t.status == WorkoutStatus.IDLE || t.status == WorkoutStatus.FINISHED) {
+    operator fun invoke(
+        sample: GaitMetrics?,
+        t: TreadmillState,
+        nowMs: Long,
+        coachingMode: CoachingMode = CoachingMode.GUARD,
+    ): CoachingOutput {
+        if (t.status == WorkoutStatus.IDLE) {
             reset()
             return CoachingOutput(SessionPhase.IDLE, null, false)
         }
+        if (t.status == WorkoutStatus.FINISHED) {
+            if (lastSummary == null && (lastElapsedS > 0 || t.elapsedS > 0)) {
+                lastSummary = buildSummary(t)
+            }
+            val summary = lastSummary
+            reset(keepSummary = true)
+            return CoachingOutput(SessionPhase.IDLE, null, false, summary = summary)
+        }
+        if (lastSummary != null) lastSummary = null
         if (t.elapsedS < lastElapsedS) reset()
         val deltaS = (t.elapsedS - lastElapsedS).coerceAtLeast(0)
         lastElapsedS = t.elapsedS
+        lastDistanceM = t.distanceM
+        lastCoachingMode = coachingMode
 
         // A treadmill tick is not a new camera observation.
         val measured = sample?.reliable(config.minConfidence)
@@ -176,6 +204,7 @@ class GenerateCoachingAdviceUseCase(
         }
         if (scoringPaused || t.status != WorkoutStatus.RUNNING || lastSampleMs?.let { nowMs - it > 600 } == true) {
             clearAdvice()
+            lastGuardedTickMs = null
             if (recalibrating) clearBaseline()
             lastSampleMs = null
             if (scoringPaused || t.status != WorkoutStatus.RUNNING) return output()
@@ -203,7 +232,8 @@ class GenerateCoachingAdviceUseCase(
         }
         if (phase == SessionPhase.GUARDING) {
             if (baseline == null) baseline = buildBaseline()
-            evaluate(m, t, nowMs)
+            evaluate(m, t, nowMs, coachingMode)
+            recordGuardedStats(nowMs, (t.elapsedS - excludedSeconds).coerceAtLeast(0))
         }
         val speak = active != null && clearSinceMs == null && !spoken
         return output(speak)
@@ -219,7 +249,7 @@ class GenerateCoachingAdviceUseCase(
         }
     }
 
-    private fun evaluate(m: GaitMetrics, t: TreadmillState, nowMs: Long) {
+    private fun evaluate(m: GaitMetrics, t: TreadmillState, nowMs: Long, coachingMode: CoachingMode) {
         val worse = degraded(m, t)
         val priority = m.camera.priority
         if (rail.holding && active != null && active?.issue != Issue.BELT_DRIFT) clearAdvice()
@@ -233,7 +263,7 @@ class GenerateCoachingAdviceUseCase(
                 directions.remove(issue)
                 continue
             }
-            val cue = adviceFor(issue, m, t, nowMs)
+            val cue = adviceFor(issue, m, t, nowMs, coachingMode)
             val key = cue.direction to cue.side
             if (directions.put(issue, key) != key) onsetMs[issue] = nowMs
             if (active?.issue == issue && (active?.direction != cue.direction || active?.side != cue.side ||
@@ -264,9 +294,10 @@ class GenerateCoachingAdviceUseCase(
             onsetMs[issue]?.let { nowMs - it >= config.sustainMs } == true
         }
         if (due != null && (active == null || priority.indexOf(due) < priority.indexOf(active!!.issue))) {
-            active = adviceFor(due, m, t, nowMs)
+            active = adviceFor(due, m, t, nowMs, coachingMode)
             clearSinceMs = null
             spoken = false
+            issueCounts[due] = (issueCounts[due] ?: 0) + 1
         }
     }
 
@@ -327,11 +358,18 @@ class GenerateCoachingAdviceUseCase(
 
     private fun beltDriftCm(m: GaitMetrics) = m.beltPositionCm?.let { p -> baseline?.beltCm?.let { p - it } }
 
-    private fun adviceFor(issue: Issue, m: GaitMetrics, t: TreadmillState, nowMs: Long): CoachingAdvice {
+    private fun adviceFor(
+        issue: Issue,
+        m: GaitMetrics,
+        t: TreadmillState,
+        nowMs: Long,
+        coachingMode: CoachingMode,
+    ): CoachingAdvice {
         fun advice(speed: Double? = null, incline: Double? = null, direction: Int = 0, side: Side? = null) =
             CoachingAdvice(issue, nowMs, t.speedKmh, t.inclinePct, speed, incline, direction, side,
                 issue == Issue.ASYMMETRY && m.groundContactMs != null, slowJog = mode == GaitMode.SLOW_JOG)
-        val slower = (t.speedKmh - config.speedStepKmh).coerceAtLeast(0.0)
+        val slower = if (coachingMode == CoachingMode.GUARD) (t.speedKmh - config.speedStepKmh).coerceAtLeast(0.0) else null
+        val steeper = if (coachingMode == CoachingMode.GUARD) t.inclinePct + config.inclineStepPct else null
         return when (issue) {
             Issue.FORM_FATIGUE -> advice(speed = slower)
             Issue.PELVIC_DROP -> {
@@ -346,7 +384,7 @@ class GenerateCoachingAdviceUseCase(
                 advice(speed = slower, side = support)
             }
             Issue.ASYMMETRY -> advice(side = if (requireNotNull(m.balanceLeftPct) > 50) Side.LEFT else Side.RIGHT)
-            Issue.VERTICAL_OSCILLATION_HIGH -> advice(incline = t.inclinePct + config.inclineStepPct)
+            Issue.VERTICAL_OSCILLATION_HIGH -> advice(incline = steeper)
             Issue.TRUNK_LEAN -> {
                 val lean = requireNotNull(m.trunkLeanDeg)
                 val expected = (baseline?.leanDeg ?: 0.0) +
@@ -393,7 +431,46 @@ class GenerateCoachingAdviceUseCase(
         drift = emptySet()
     }
 
-    private fun reset() {
+    private fun recordGuardedStats(nowMs: Long, runningS: Int) {
+        lastGuardedTickMs?.let { prev ->
+            if (nowMs > prev) {
+                val dt = (nowMs - prev).coerceAtMost(1_000L)
+                guardedMs += dt
+                if (active == null && drift.isEmpty()) goodFormMs += dt
+            }
+        }
+        lastGuardedTickMs = nowMs
+        if (firstFatigueAtS == null && active?.issue == Issue.FORM_FATIGUE) {
+            firstFatigueAtS = runningS
+        }
+    }
+
+    private fun buildSummary(t: TreadmillState): RunSummary {
+        val totalElapsedS = max(lastElapsedS, t.elapsedS)
+        val guardedS = (guardedMs / 1_000L).toInt()
+        val goodPct = if (guardedS >= 5 && guardedMs > 0) {
+            ((goodFormMs * 100.0) / guardedMs).toInt().coerceIn(0, 100)
+        } else null
+        val topIssues = issueCounts.entries
+            .sortedByDescending { it.value }
+            .take(2)
+            .map { it.key to it.value }
+        return RunSummary(
+            totalElapsedS = totalElapsedS,
+            runningS = (totalElapsedS - excludedSeconds).coerceAtLeast(0),
+            guardedS = guardedS,
+            goodFormPct = goodPct,
+            firstFatigueAtS = firstFatigueAtS,
+            topIssues = topIssues,
+            railHoldCount = rail.holdCount,
+            railHoldS = (rail.totalHoldMs / 1_000L).toInt(),
+            baseline = baseline,
+            distanceM = t.distanceM ?: lastDistanceM,
+            mode = lastCoachingMode,
+        )
+    }
+
+    private fun reset(keepSummary: Boolean = false) {
         clearBaseline()
         clearAdvice()
         reference = null
@@ -407,6 +484,13 @@ class GenerateCoachingAdviceUseCase(
         baselineMode = null
         pendingSince = null
         lastSpokeMs = null
-        rail.reset()
+        rail.resetSession()
+        guardedMs = 0L
+        goodFormMs = 0L
+        lastGuardedTickMs = null
+        firstFatigueAtS = null
+        issueCounts.clear()
+        lastDistanceM = null
+        if (!keepSummary) lastSummary = null
     }
 }

@@ -1,0 +1,118 @@
+{
+  "version": "1.0",
+  "default_job": {
+    "group": "train",
+    "locale": "en-US",
+    "expected_files": 5
+  },
+  "instructions": "Filter by job. Speak only spoken_text, exactly once. Use the specified locale. Deliver individual files under the relative path. Never narrate metadata. Do not overwrite existing assets.",
+  "format": {
+    "container": "m4a",
+    "codec": "AAC-LC",
+    "sample_rate_hz": 24000,
+    "channels": 1,
+    "target_bitrate_bps": 96000
+  },
+  "clips": [
+    {
+      "id": "coach_fatigue_train",
+      "group": "train",
+      "locale": "en-US",
+      "context_zh": "進階模式：整體跑姿疲勞（不降速）",
+      "path": "voice/en/coach_fatigue_train.m4a",
+      "text": "Form is slipping. Relax your shoulders and stay tall.",
+      "spoken_text": "Form is slipping. Relax your shoulders and stay tall.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_fatigue_train",
+      "group": "train",
+      "locale": "zh-TW",
+      "context_zh": "進階模式：整體跑姿疲勞（不降速）",
+      "path": "voice/zh-rTW/coach_fatigue_train.m4a",
+      "text": "跑姿開始走樣，放鬆肩膀、保持挺拔。",
+      "spoken_text": "跑姿開始走樣，放鬆肩膀、保持挺拔。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_pelvic_drop_train",
+      "group": "train",
+      "locale": "en-US",
+      "context_zh": "進階模式：骨盆下沉（不降速）",
+      "path": "voice/en/coach_pelvic_drop_train.m4a",
+      "text": "Hips are dropping. Engage your glutes.",
+      "spoken_text": "Hips are dropping. Engage your glutes.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_pelvic_drop_train",
+      "group": "train",
+      "locale": "zh-TW",
+      "context_zh": "進階模式：骨盆下沉（不降速）",
+      "path": "voice/zh-rTW/coach_pelvic_drop_train.m4a",
+      "text": "骨盆下沉，收緊臀部穩定核心。",
+      "spoken_text": "骨盆下沉，收緊臀部穩定核心。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_drop_left_support_train",
+      "group": "train",
+      "locale": "en-US",
+      "context_zh": "進階模式：左腳支撐、右髖下沉（不降速）",
+      "path": "voice/en/coach_drop_left_support_train.m4a",
+      "text": "Right hip drops on left support. Engage your glutes.",
+      "spoken_text": "Right hip drops on left support. Engage your glutes.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_drop_left_support_train",
+      "group": "train",
+      "locale": "zh-TW",
+      "context_zh": "進階模式：左腳支撐、右髖下沉（不降速）",
+      "path": "voice/zh-rTW/coach_drop_left_support_train.m4a",
+      "text": "左腳支撐時右髖下沉，收緊臀部穩定核心。",
+      "spoken_text": "左腳支撐時右髖下沉，收緊臀部穩定核心。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_drop_right_support_train",
+      "group": "train",
+      "locale": "en-US",
+      "context_zh": "進階模式：右腳支撐、左髖下沉（不降速）",
+      "path": "voice/en/coach_drop_right_support_train.m4a",
+      "text": "Left hip drops on right support. Engage your glutes.",
+      "spoken_text": "Left hip drops on right support. Engage your glutes.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_drop_right_support_train",
+      "group": "train",
+      "locale": "zh-TW",
+      "context_zh": "進階模式：右腳支撐、左髖下沉（不降速）",
+      "path": "voice/zh-rTW/coach_drop_right_support_train.m4a",
+      "text": "右腳支撐時左髖下沉，收緊臀部穩定核心。",
+      "spoken_text": "右腳支撐時左髖下沉，收緊臀部穩定核心。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_bounce_train",
+      "group": "train",
+      "locale": "en-US",
+      "context_zh": "進階模式：上下振幅偏高（不升坡）",
+      "path": "voice/en/coach_bounce_train.m4a",
+      "text": "Too much bounce. Brace your core.",
+      "spoken_text": "Too much bounce. Brace your core.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_bounce_train",
+      "group": "train",
+      "locale": "zh-TW",
+      "context_zh": "進階模式：上下振幅偏高（不升坡）",
+      "path": "voice/zh-rTW/coach_bounce_train.m4a",
+      "text": "上下彈跳過大，收緊核心減少彈跳。",
+      "spoken_text": "上下彈跳過大，收緊核心減少彈跳。",
+      "delivery": "clear, upbeat, supportive"
+    }
+  ]
+}

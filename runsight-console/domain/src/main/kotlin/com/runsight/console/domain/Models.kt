@@ -77,6 +77,28 @@ data class TreadmillState(
 enum class SessionPhase { IDLE, WARMUP, BASELINE, GUARDING }
 
 /**
+ * 教練模式：
+ * - [GUARD] 安全守護（預設）：疲勞／骨盆下沉建議降速，振幅過高建議升坡。
+ * - [TRAIN] 進階訓練：不要求變更機台速度或坡度，專注於跑姿與節奏修正。
+ */
+enum class CoachingMode { GUARD, TRAIN }
+
+/** 單次跑步結束後的跑姿摘要。 */
+data class RunSummary(
+    val totalElapsedS: Int,
+    val runningS: Int,
+    val guardedS: Int,
+    val goodFormPct: Int?,
+    val firstFatigueAtS: Int?,
+    val topIssues: List<Pair<Issue, Int>>,
+    val railHoldCount: Int,
+    val railHoldS: Int,
+    val baseline: Baseline?,
+    val distanceM: Double?,
+    val mode: CoachingMode,
+)
+
+/**
  * 依優先序排列：前面的異常先給建議。
  * 疲勞（多項指標同時偏離個人基準）排第一，因為它是整體狀態，降速也會一併改善其他項目。
  * 步頻排在振幅前，因為步頻拉高通常振幅也會跟著下降。

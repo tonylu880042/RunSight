@@ -117,4 +117,22 @@
     <string name="coach_rail_both">如果覺得舒適，可以放慢速度，讓手臂自然擺動。</string>
     <string name="coach_rail_sustained">可以考慮放慢速度，調整到更舒適的節奏。</string>
     <string name="coach_rail_recovery">做得很好，保持自然擺臂。</string>
+    <string name="advice_fatigue_train">跑姿開始走樣，放鬆肩膀、保持挺拔</string>
+    <string name="advice_pelvic_drop_train">骨盆下沉，收緊臀部穩定核心</string>
+    <string name="advice_drop_left_support_train">左腳支撐時右髖下沉，收緊臀部穩定核心</string>
+    <string name="advice_drop_right_support_train">右腳支撐時左髖下沉，收緊臀部穩定核心</string>
+    <string name="advice_bounce_train">上下彈跳過大，收緊核心減少彈跳</string>
+    <string name="mode_guard">安全守護</string>
+    <string name="mode_guard_sub">含降速與坡度建議</string>
+    <string name="mode_train">進階訓練</string>
+    <string name="mode_train_sub">純跑姿修正不降速</string>
+    <string name="summary_title">跑姿總結</string>
+    <string name="summary_good_form">好跑姿比例</string>
+    <string name="summary_first_fatigue">首次疲勞</string>
+    <string name="summary_none">無</string>
+    <string name="summary_rail_holds">扶握紀錄</string>
+    <string name="summary_baseline">個人基準</string>
+    <string name="summary_top_cues">主要提醒</string>
+    <string name="summary_solid_form">整趟跑姿穩定，表現優秀！</string>
+    <string name="summary_footer">按 Start Again 繼續跑，或長按 Next Person 清除紀錄。</string>
 </resources>

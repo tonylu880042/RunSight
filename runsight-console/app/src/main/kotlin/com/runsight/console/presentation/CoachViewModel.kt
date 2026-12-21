@@ -5,6 +5,7 @@ import com.runsight.console.domain.RailCue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.runsight.console.domain.CoachingAdvice
+import com.runsight.console.domain.CoachingMode
 import com.runsight.console.domain.CoachingOutput
 import com.runsight.console.domain.reliable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,6 +49,8 @@ data class CoachUi(
     val steps: List<Pair<GaitStep, Long>> = emptyList(),
     /** 是否連上雲端中繼。 */
     val online: Boolean = true,
+    /** 教練模式：GUARD（含降速／升坡保護）或 TRAIN（純跑姿修正）。 */
+    val coachingMode: CoachingMode = CoachingMode.GUARD,
 )
 
 sealed interface CoachEvent {
@@ -79,6 +82,11 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
     private var lastPhase: SessionPhase? = null
     private var wasMet = false
     private val clearedAtMs = MutableStateFlow(0L)
+    private val _coachingMode = MutableStateFlow(CoachingMode.GUARD)
+
+    fun toggleCoachingMode() {
+        _coachingMode.value = if (_coachingMode.value == CoachingMode.GUARD) CoachingMode.TRAIN else CoachingMode.GUARD
+    }
 
     private val _events = MutableSharedFlow<CoachEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<CoachEvent> = _events
@@ -91,10 +99,10 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
     val ui: StateFlow<CoachUi> = combine(
         treadmill.feed,
         measurements.onStart<GaitMetrics?> { emit(null) },
-        gait.peer,
-        gait.online,
+        combine(gait.peer, gait.online) { p, o -> p to o },
         recentSteps,
-    ) { feed, m, peer, online, steps ->
+        _coachingMode,
+    ) { feed, m, (peer, online), steps, coachingMode ->
         val t = feed.state
         val now = System.currentTimeMillis()
         val previous = lastMetrics
@@ -110,8 +118,8 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
                 coach = GenerateCoachingAdviceUseCase(awaitAudioStart = true)
                 CoachingOutput(SessionPhase.IDLE, null, false)
             }
-            !online || peer == null || m == null -> coach(NO_GAIT, t, clock)
-            else -> coach(if (fresh) m else null, t, clock)
+            !online || peer == null || m == null -> coach(NO_GAIT, t, clock, coachingMode)
+            else -> coach(if (fresh) m else null, t, clock, coachingMode)
         }
         if ((lastRail != null && lastRail != out.activeRailSpeech) ||
             (lastRail == null && lastAdvice != null && lastAdvice != out.advice)) {
@@ -142,6 +150,7 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
             economy = if (t != null && visible != null) calculateRunningEconomy(visible, t) else null,
             steps = if (changed || visible?.pelvicTiltDeg == null) emptyList() else steps,
             online = online,
+            coachingMode = coachingMode,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CoachUi())
 
@@ -166,6 +175,7 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
             _events.tryEmit(CoachEvent.CancelSpeech)
         }
         wasMet = false
+        _coachingMode.value = CoachingMode.GUARD
         clearedAtMs.value = System.currentTimeMillis()
     }
 

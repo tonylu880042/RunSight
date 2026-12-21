@@ -123,4 +123,22 @@
     <string name="coach_rail_both">If you feel comfortable, try a slower pace and let your arms swing naturally.</string>
     <string name="coach_rail_sustained">Consider reducing your speed to a more comfortable pace.</string>
     <string name="coach_rail_recovery">Nice work. Keep that natural arm swing.</string>
+    <string name="advice_fatigue_train">Form is slipping. Relax your shoulders and stay tall.</string>
+    <string name="advice_pelvic_drop_train">Hips are dropping. Engage your glutes.</string>
+    <string name="advice_drop_left_support_train">Right hip drops on left support. Engage your glutes.</string>
+    <string name="advice_drop_right_support_train">Left hip drops on right support. Engage your glutes.</string>
+    <string name="advice_bounce_train">Too much bounce. Brace your core.</string>
+    <string name="mode_guard">Guard</string>
+    <string name="mode_guard_sub">Safety speed cues</string>
+    <string name="mode_train">Train</string>
+    <string name="mode_train_sub">Form cues only</string>
+    <string name="summary_title">Run Summary</string>
+    <string name="summary_good_form">Good form</string>
+    <string name="summary_first_fatigue">First fatigue</string>
+    <string name="summary_none">None</string>
+    <string name="summary_rail_holds">Rail holds</string>
+    <string name="summary_baseline">Baseline</string>
+    <string name="summary_top_cues">Top cues</string>
+    <string name="summary_solid_form">Solid form throughout this run.</string>
+    <string name="summary_footer">Press Start Again to run, or hold Next Person to clear.</string>
 </resources>

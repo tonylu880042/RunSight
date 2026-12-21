@@ -81,6 +81,15 @@ class AdviceVoiceClipTest {
     }
 
     @Test
+    fun mapsTrainModeCuesToDedicatedClipIds() {
+        assertEquals("coach_fatigue_train", adviceClipId(advice(Issue.FORM_FATIGUE, targetSpeed = null)))
+        assertEquals("coach_pelvic_drop_train", adviceClipId(advice(Issue.PELVIC_DROP, targetSpeed = null)))
+        assertEquals("coach_drop_left_support_train", adviceClipId(advice(Issue.PELVIC_DROP, targetSpeed = null, side = Side.LEFT)))
+        assertEquals("coach_drop_right_support_train", adviceClipId(advice(Issue.PELVIC_DROP, targetSpeed = null, side = Side.RIGHT)))
+        assertEquals("coach_bounce_train", adviceClipId(advice(Issue.VERTICAL_OSCILLATION_HIGH, targetIncline = null)))
+    }
+
+    @Test
     fun fallsBackToDynamicTtsWhenDeltaDiffersFromDefault() {
         assertNull(adviceClipId(advice(Issue.FORM_FATIGUE, fromSpeed = 10.0, targetSpeed = 9.0)))
         assertNull(adviceClipId(advice(Issue.PELVIC_DROP, fromSpeed = 10.0, targetSpeed = 9.0, side = Side.LEFT)))
@@ -112,8 +121,16 @@ class AdviceVoiceClipTest {
 
         val railClipIds = RailCue.entries.map { it.clipId }
 
+        val trainClipIds = listOf(
+            "coach_fatigue_train",
+            "coach_pelvic_drop_train",
+            "coach_drop_left_support_train",
+            "coach_drop_right_support_train",
+            "coach_bounce_train",
+        )
+
         val voiceRoot = File("src/main/assets/voice")
-        for (clipId in allClipIds + railClipIds) {
+        for (clipId in allClipIds + railClipIds + trainClipIds) {
             val enFile = File(voiceRoot, "en/$clipId.m4a")
             assertTrue(enFile.isFile && enFile.length() > 1024, "Missing or empty English clip: ${enFile.path}")
         }

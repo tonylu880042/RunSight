@@ -280,7 +280,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Generate RunSight voice pack from V1.0 JSON manifest.")
     parser.add_argument("--manifest", type=Path, default=default_manifest)
     parser.add_argument("--locale", choices=["all", "en-US", "zh-TW"], default="en-US")
-    parser.add_argument("--group", choices=["all", "rail", "core"], default="all")
+    parser.add_argument("--group", choices=["all", "rail", "core", "train"], default="all")
     parser.add_argument("--only", nargs="+", metavar="CLIP_ID", help="Generate/regenerate only specific clip IDs")
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--voice", default=DEFAULT_VOICE)
@@ -327,7 +327,7 @@ def main() -> int:
         print(f"Refusing to write directly into app assets: {resolved_out}", file=sys.stderr)
         return 2
 
-    api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip().strip("\"'“”‘’")
     if not api_key:
         print("Error: set GEMINI_API_KEY environment variable first.", file=sys.stderr)
         return 1

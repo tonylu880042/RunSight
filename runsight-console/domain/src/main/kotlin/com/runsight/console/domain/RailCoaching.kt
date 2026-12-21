@@ -15,20 +15,32 @@ internal class RailCoaching {
     private var sustained = false
     private var heard = false
     private var camera: CameraContext? = null
+    private var lastHoldSampleMs = -1L
     var playing: RailCue? = null
         private set
     val holding get() = since >= 0 && released < 0
+    var holdCount: Int = 0
+        private set
+    var totalHoldMs: Long = 0L
+        private set
 
     fun reset() {
         last = -1
         received = -1
         since = -1
         released = -1
+        lastHoldSampleMs = -1
         reminded = false
         sustained = false
         heard = false
         camera = null
         playing = null
+    }
+
+    fun resetSession() {
+        reset()
+        holdCount = 0
+        totalHoldMs = 0L
     }
 
     fun clearPlayback() { playing = null }
@@ -83,10 +95,15 @@ internal class RailCoaching {
         if (released >= 0 || since < 0) {
             since = time
             released = -1
+            lastHoldSampleMs = time
             playing = null
             reminded = false
             sustained = false
             heard = false
+            holdCount += 1
+        } else if (lastHoldSampleMs >= 0 && time > lastHoldSampleMs) {
+            totalHoldMs += (time - lastHoldSampleMs).coerceAtMost(250L)
+            lastHoldSampleMs = time
         }
         val both = sample.rail == true || (sample.leftRail == true && sample.rightRail == true)
         if (playing == RailCue.BOTH && !both) playing = null
