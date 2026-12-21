@@ -36,6 +36,9 @@ class GaitPayloadTest {
             var index = 0L
             var accepted = 0
             var visible = 0
+            var longest = 0L
+            var since: Long? = null
+            val voices = mutableListOf<String>()
             val modes = mutableMapOf<String, Int>()
             file.forEachLine { line ->
                 val packet = JSONObject(line)
@@ -53,12 +56,24 @@ class GaitPayloadTest {
                     com.runsight.console.domain.WorkoutStatus.RUNNING, 5.5, 0.0, null, (index / 10).toInt(), null)
                 val out = coach(m, t, index++ * 100)
                 assertEquals(reliable.gaitMode, out.gaitMode)
+                val motion = reliable.motion
+                if (motion != null && motion.holding && reliable.gaitMode != null &&
+                    reliable.gaitMode != com.runsight.console.domain.GaitMode.UNKNOWN) {
+                    val first = since ?: motion.sampleMs.also { since = it }
+                    longest = maxOf(longest, motion.sampleMs - first)
+                } else since = null
+                out.railSpeech?.let { cue ->
+                    assertTrue(cue == com.runsight.console.domain.RailCue.RECOVERY || longest >= 8000)
+                    voices += "${motion?.sampleMs}:${cue.name}"
+                    coach.voiceStarted((index-1)*100, cue)
+                }
                 val mode = reliable.gaitMode?.name ?: "legacy"
                 modes[mode] = (modes[mode] ?: 0) + 1
                 if (reliable.motion != null && reliable.cadenceSpm != null) visible++
             }
             assertTrue(visible > 0)
-            println("${file.name} accepted=$accepted visible=$visible modes=$modes")
+            if (longest < 8000) assertTrue(voices.isEmpty())
+            println("REPLAY ${file.name} longestMs=$longest rail=$voices accepted=$accepted visible=$visible modes=$modes")
         }
     }
 

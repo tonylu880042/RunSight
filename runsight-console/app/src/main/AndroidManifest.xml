@@ -5,6 +5,7 @@
 
     <!-- targetSdk ≥ 30 必填，漏掉時 bindService() 會靜默回傳 false。 -->
     <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <package android:name="com.ucare.fitos" />
     </queries>
 

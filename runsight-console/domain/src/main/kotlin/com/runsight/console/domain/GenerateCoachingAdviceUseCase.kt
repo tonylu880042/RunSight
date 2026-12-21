@@ -60,6 +60,8 @@ data class CoachingOutput(
     val recalibrating: Boolean = false,
     val runningS: Int = 0,
     val gaitMode: GaitMode? = null,
+    val railSpeech: RailCue? = null,
+    val activeRailSpeech: RailCue? = null,
 ) {
     val formDrift: Int get() = drifted.size
 }
@@ -71,7 +73,11 @@ data class CoachingOutput(
  * 異常持續 > 3 s 給建議，語音全域冷卻 45 s。
  * 異常判定 = 絕對門檻「或」相對個人基準惡化（抓疲勞）。
  */
-class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = CoachingConfig()) {
+class GenerateCoachingAdviceUseCase(
+    private val config: CoachingConfig = CoachingConfig(),
+    // Synchronous clients consume a cue immediately. The Android player confirms actual start.
+    private val awaitAudioStart: Boolean = false,
+) {
     private val baselineSamples = mutableListOf<GaitMetrics>()
     private val baselineSpeeds = mutableListOf<Double>()
     var baseline: Baseline? = null
@@ -89,6 +95,16 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
     private var active: CoachingAdvice? = null
     private var spoken = false
     private var lastSpokeMs: Long? = null
+    private val rail = RailCoaching()
+
+    private var pendingSince: Long? = null
+
+    // Give asynchronous preparation a short reservation. An unavailable engine is not a spoken cue.
+    fun voiceStarted(nowMs: Long, cue: RailCue?) {
+        pendingSince = null
+        if (cue != null) rail.started(cue)
+        lastSpokeMs = nowMs
+    }
     private var drift = emptySet<Issue>()
 
     private var reference: CameraContext? = null
@@ -113,6 +129,7 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
             mode = measured.gaitMode
             modeAt = nowMs
         } else if (mode != null && nowMs - modeAt > 600) mode = GaitMode.UNKNOWN
+        val railDue = rail.update(measured, t, nowMs)
         val scoringPaused = t.status == WorkoutStatus.RUNNING && when (mode) {
             null -> t.speedKmh < config.minRunningSpeedKmh
             GaitMode.UNKNOWN, GaitMode.WALKING -> true
@@ -121,9 +138,23 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
         if (scoringPaused || wasScoringPaused) excludedSeconds += deltaS
         wasScoringPaused = scoringPaused
         val phase = phaseOf(t)
-        fun output(speak: Boolean = false) = CoachingOutput(
-            phase, active, speak, drift, baseline, recalibrating, (t.elapsedS - excludedSeconds).coerceAtLeast(0), mode,
-        )
+        fun output(formDue: Boolean = false): CoachingOutput {
+            val available = pendingSince?.let { nowMs - it < 5_000 } != true &&
+                lastSpokeMs?.let { nowMs - it < config.voiceCooldownMs } != true
+            val priority = formDue && active?.issue == Issue.BELT_DRIFT
+            val sayForm = available && formDue && (priority || !rail.holding)
+            val sayRail = railDue?.takeIf { available && !sayForm }
+            if (sayForm) {
+                rail.clearPlayback()
+                spoken = true
+            }
+            if (sayRail != null) rail.select(sayRail)
+            if (sayForm || sayRail != null) {
+                if (awaitAudioStart) pendingSince = nowMs else voiceStarted(nowMs, sayRail)
+            }
+            return CoachingOutput(phase, active, sayForm, drift, baseline, recalibrating,
+                (t.elapsedS - excludedSeconds).coerceAtLeast(0), mode, sayRail, rail.playing)
+        }
         if (mode == GaitMode.SLOW_JOG || mode == GaitMode.RUNNING) {
             if (baselineMode != null && mode != baselineMode) {
                 clearBaseline()
@@ -174,12 +205,7 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
             if (baseline == null) baseline = buildBaseline()
             evaluate(m, t, nowMs)
         }
-        val speak = active != null && clearSinceMs == null && !spoken &&
-            lastSpokeMs.let { it == null || nowMs - it >= config.voiceCooldownMs }
-        if (speak) {
-            spoken = true
-            lastSpokeMs = nowMs
-        }
+        val speak = active != null && clearSinceMs == null && !spoken
         return output(speak)
     }
 
@@ -195,8 +221,9 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
 
     private fun evaluate(m: GaitMetrics, t: TreadmillState, nowMs: Long) {
         val worse = degraded(m, t)
-        val issues = detect(m, worse, t)
         val priority = m.camera.priority
+        if (rail.holding && active != null && active?.issue != Issue.BELT_DRIFT) clearAdvice()
+        val issues = detect(m, worse, t)
         val oblique = m.camera.position?.oblique == true
         // 單一斜角無法分離側移和前傾，不能用它湊足疲勞訊號。
         drift = if (oblique) worse - Issue.TRUNK_LEAN else worse
@@ -270,6 +297,8 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
 
     private fun detect(m: GaitMetrics, worse: Set<Issue>, t: TreadmillState): Set<Issue> = buildSet {
         val oblique = m.camera.position?.oblique == true
+        beltDriftCm(m)?.let { if (abs(it) > config.beltMaxDriftCm) add(Issue.BELT_DRIFT) }
+        if (rail.holding) return@buildSet
         if (worse.count { !oblique || it != Issue.TRUNK_LEAN } >= config.fatigueMinSignals) add(Issue.FORM_FATIGUE)
         m.pelvicDropMaxDeg?.let { d ->
             if (max(d.left, d.right) > config.pelvicDropMaxDeg || Issue.PELVIC_DROP in worse) add(Issue.PELVIC_DROP)
@@ -293,7 +322,6 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
                 add(if (oblique) Issue.CHECK_SIDE_VIEW else Issue.TRUNK_LEAN)
             }
         }
-        beltDriftCm(m)?.let { if (abs(it) > config.beltMaxDriftCm) add(Issue.BELT_DRIFT) }
         m.balanceLeftPct?.let { if (abs(it - 50) > config.balanceMaxDevPct) add(Issue.ASYMMETRY) }
     }
 
@@ -377,6 +405,8 @@ class GenerateCoachingAdviceUseCase(private val config: CoachingConfig = Coachin
         mode = null
         modeAt = -1L
         baselineMode = null
+        pendingSince = null
         lastSpokeMs = null
+        rail.reset()
     }
 }

@@ -6,7 +6,6 @@ import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +17,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.runsight.console.data.fitos.FitOsTreadmillRepository
 import com.runsight.console.data.fitos.MockTreadmillRepository
 import com.runsight.console.BuildConfig
@@ -29,8 +30,8 @@ import com.ucare.fitosequipmentsdk.EquipmentSdkContract
 
 class MainActivity : ComponentActivity() {
 
-    private var tts: TextToSpeech? = null
-    private val tone by lazy { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }
+    private lateinit var voice: CoachVoice
+    private val tone by lazy { ToneGenerator(AudioManager.STREAM_MUSIC, 80) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,8 +42,8 @@ class MainActivity : ComponentActivity() {
         }
         // FitOS API 5 注意事項 5：螢幕逾時 → onStop() 解綁 → 主機停下我們開動的跑帶，所以 HUD 常亮。
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // 語音跟著 App 語系（英文或繁中）。
-        tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = resources.configuration.locales[0] }
+        // 優先播放預錄的 Fenrir 教練語音，找不到音檔時自動退回系統 TTS。
+        voice = AndroidCoachVoice(applicationContext)
         val useFitOs = fitOsInstalled()
 
         setContent {
@@ -61,11 +62,14 @@ class MainActivity : ComponentActivity() {
             }
             val ui by vm.ui.collectAsStateWithLifecycle()
             LaunchedEffect(vm) {
-                vm.events.collect { e ->
-                    when (e) {
-                        CoachEvent.CancelSpeech -> tts?.stop()
-                        is CoachEvent.Speak -> tts?.speak(adviceText(e.advice), TextToSpeech.QUEUE_FLUSH, null, "advice")
-                        CoachEvent.Chime -> tone.startTone(ToneGenerator.TONE_PROP_ACK, 250)
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    vm.events.collect { e ->
+                        when (e) {
+                            CoachEvent.CancelSpeech -> voice.cancel()
+                            is CoachEvent.Speak -> voice.speak(e.advice) { vm.voiceStarted(null) }
+                            is CoachEvent.Rail -> voice.speak(e.cue) { vm.voiceStarted(e.cue) }
+                            CoachEvent.Chime -> tone.startTone(ToneGenerator.TONE_PROP_ACK, 250)
+                        }
                     }
                 }
             }
@@ -76,8 +80,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() {
+        voice.cancel()
+        super.onStop()
+    }
+
     override fun onDestroy() {
-        tts?.shutdown()
+        voice.release()
         tone.release()
         super.onDestroy()
     }

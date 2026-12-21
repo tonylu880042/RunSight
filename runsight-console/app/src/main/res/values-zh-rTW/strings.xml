@@ -39,8 +39,8 @@
     <string name="advice_belt_back">往後退了，往跑帶中間跑</string>
     <string name="advice_belt_forward">太靠前了，稍微往後一點</string>
     <string name="advice_asymmetry">左右步伐不對稱，注意兩腳節奏一致</string>
-    <string name="advice_drop_left_support">左腳支撐時右髖下沉，建議降速 %1$s 公里／小時</string>
-    <string name="advice_drop_right_support">右腳支撐時左髖下沉，建議降速 %1$s 公里／小時</string>
+    <string name="advice_drop_left_support">左腳支撐時右髖下沉，建議降速 %1$s 公里</string>
+    <string name="advice_drop_right_support">右腳支撐時左髖下沉，建議降速 %1$s 公里</string>
     <string name="advice_check_side">軀幹姿態有變化，請從正側面確認前傾角度</string>
     <string name="left_foot">左腳</string>
     <string name="right_foot">右腳</string>
@@ -113,4 +113,8 @@
     <string name="walk_rail">可能正在扶握，手臂擺動範圍可能受限。</string>
     <string name="detect_hint">請自然移動，正在確認步態。</string>
     <string name="jog_rhythm">請逐漸回到平常的慢跑節奏。</string>
+    <string name="coach_rail_single">放鬆肩膀，保持身體直立。</string>
+    <string name="coach_rail_both">如果覺得舒適，可以放慢速度，讓手臂自然擺動。</string>
+    <string name="coach_rail_sustained">可以考慮放慢速度，調整到更舒適的節奏。</string>
+    <string name="coach_rail_recovery">做得很好，保持自然擺臂。</string>
 </resources>

@@ -5,11 +5,12 @@ import com.runsight.console.R
 import com.runsight.console.domain.CoachingAdvice
 import com.runsight.console.domain.Issue
 import com.runsight.console.domain.Side
+import java.util.Locale
 
 /** 建議的畫面／語音文字，依 App 語系（values = 英文、values-zh-rTW = 繁中）。 */
 fun Context.adviceText(a: CoachingAdvice): String {
-    val slower = a.targetSpeedKmh?.let { "%.1f".format(a.fromSpeedKmh - it) } ?: ""
-    val steeper = a.targetInclinePct?.let { "%.0f".format(it - a.fromInclinePct) } ?: ""
+    val slower = a.targetSpeedKmh?.let { String.format(Locale.US, "%.1f", a.fromSpeedKmh - it) } ?: ""
+    val steeper = a.targetInclinePct?.let { String.format(Locale.US, "%.0f", it - a.fromInclinePct) } ?: ""
     return when (a.issue) {
         Issue.FORM_FATIGUE -> getString(R.string.advice_fatigue, slower)
         Issue.PELVIC_DROP -> getString(when (a.side) {
@@ -29,6 +30,36 @@ fun Context.adviceText(a: CoachingAdvice): String {
                 if (a.usesContactTime) R.string.advice_long_contact else R.string.advice_long_step,
                 getString(if (a.side == Side.LEFT) R.string.left_foot else R.string.right_foot),
             )
+        }
+    }
+}
+
+/**
+ * 對應到 `assets/voice/<locale>/<clipId>.m4a` 的預錄語音檔名（不含副檔名）。
+ * 若降速／升坡幅度和預設值（0.5 km/h、1%）不同，回傳 null 讓系統改走動態 TTS。
+ */
+fun adviceClipId(a: CoachingAdvice): String? {
+    val slower = a.targetSpeedKmh?.let { String.format(Locale.US, "%.1f", a.fromSpeedKmh - it) }
+    val steeper = a.targetInclinePct?.let { String.format(Locale.US, "%.0f", it - a.fromInclinePct) }
+    return when (a.issue) {
+        Issue.FORM_FATIGUE -> if (slower == "0.5") "coach_fatigue" else null
+        Issue.PELVIC_DROP -> if (slower == "0.5") {
+            when (a.side) {
+                Side.LEFT -> "coach_drop_left_support"
+                Side.RIGHT -> "coach_drop_right_support"
+                null -> "coach_pelvic_drop"
+            }
+        } else null
+        Issue.CHECK_SIDE_VIEW -> "coach_check_side"
+        Issue.OVERSTRIDE -> "coach_overstride"
+        Issue.CADENCE_LOW -> if (a.slowJog) "coach_jog_rhythm" else "coach_cadence_low"
+        Issue.VERTICAL_OSCILLATION_HIGH -> if (steeper == "1") "coach_bounce" else null
+        Issue.TRUNK_LEAN -> if (a.direction < 0) "coach_lean_back" else "coach_lean_forward"
+        Issue.BELT_DRIFT -> if (a.direction < 0) "coach_belt_back" else "coach_belt_forward"
+        Issue.ASYMMETRY -> when (a.side) {
+            null -> "coach_asymmetry"
+            Side.LEFT -> if (a.usesContactTime) "coach_long_contact_left" else "coach_long_step_left"
+            Side.RIGHT -> if (a.usesContactTime) "coach_long_contact_right" else "coach_long_step_right"
         }
     }
 }

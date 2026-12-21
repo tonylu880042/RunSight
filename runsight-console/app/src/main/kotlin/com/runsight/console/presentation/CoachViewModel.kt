@@ -1,5 +1,7 @@
 package com.runsight.console.presentation
 
+import android.os.SystemClock
+import com.runsight.console.domain.RailCue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.runsight.console.domain.CoachingAdvice
@@ -51,6 +53,7 @@ data class CoachUi(
 sealed interface CoachEvent {
     data object CancelSpeech : CoachEvent
     data class Speak(val advice: CoachingAdvice) : CoachEvent
+    data class Rail(val cue: RailCue) : CoachEvent
     data object Chime : CoachEvent
 }
 
@@ -58,8 +61,11 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
 
     val pairUri get() = gait.pairUri
 
-    private var coach = GenerateCoachingAdviceUseCase()
+    private var coach = GenerateCoachingAdviceUseCase(awaitAudioStart = true)
     private var lastMetrics: GaitMetrics? = null
+    private var lastRail: RailCue? = null
+    fun voiceStarted(cue: RailCue?) = coach.voiceStarted(SystemClock.elapsedRealtime(), cue)
+
     private var lastAdvice: CoachingAdvice? = null
 
     // 手機進背景可能完全停止送幀。逾時只發一次，不重複使用舊讀值。
@@ -98,12 +104,20 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
         if (changed || (fresh && (peer == null || !m.camera.runnerLocked || m.confidence < 0.5))) clearedAtMs.value = now
         lastMetrics = m
         val visible = m?.takeIf { peer != null }?.reliable()
+        val clock = SystemClock.elapsedRealtime()
         val out = when {
-            t == null -> CoachingOutput(SessionPhase.IDLE, null, false)
-            peer == null || m == null -> coach(NO_GAIT, t, now)
-            else -> coach(if (fresh) m else null, t, now)
+            t == null -> {
+                coach = GenerateCoachingAdviceUseCase(awaitAudioStart = true)
+                CoachingOutput(SessionPhase.IDLE, null, false)
+            }
+            !online || peer == null || m == null -> coach(NO_GAIT, t, clock)
+            else -> coach(if (fresh) m else null, t, clock)
         }
-        if (lastAdvice != null && lastAdvice != out.advice) _events.tryEmit(CoachEvent.CancelSpeech)
+        if ((lastRail != null && lastRail != out.activeRailSpeech) ||
+            (lastRail == null && lastAdvice != null && lastAdvice != out.advice)) {
+            _events.tryEmit(CoachEvent.CancelSpeech)
+        }
+        lastRail = out.activeRailSpeech
         lastAdvice = out.advice
 
         // 跑步機（1 Hz）與階段變化轉給手機；metrics 10 Hz 觸發的重算不重送。
@@ -113,6 +127,7 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
         lastPhase = out.phase
 
         val met = t?.let { out.advice?.isMetBy(it) }
+        out.railSpeech?.let { _events.tryEmit(CoachEvent.Rail(it)) }
         if (out.speak) _events.tryEmit(CoachEvent.Speak(out.advice!!))
         if (met == true && !wasMet) _events.tryEmit(CoachEvent.Chime)
         wasMet = met == true
@@ -141,10 +156,15 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
     fun nudgeSpeed(current: Double, delta: Double) = setSpeed(nudgeBase(current, speedSent, System.currentTimeMillis()) + delta)
     fun nudgeIncline(current: Double, delta: Double) = setIncline(nudgeBase(current, inclineSent, System.currentTimeMillis()) + delta)
 
-    /** 換下一位跑者：清掉基準、建議與落點。 */
+    /** 換下一位跑者：清掉基準、建議與落點，並中斷正在播報的語音。 */
     fun nextPerson() {
-        coach = GenerateCoachingAdviceUseCase()
+        coach = GenerateCoachingAdviceUseCase(awaitAudioStart = true)
         lastMetrics = null
+        if (lastAdvice != null || lastRail != null) {
+            lastRail = null
+            lastAdvice = null
+            _events.tryEmit(CoachEvent.CancelSpeech)
+        }
         wasMet = false
         clearedAtMs.value = System.currentTimeMillis()
     }

@@ -119,4 +119,8 @@
     <string name="walk_rail">Possible rail hold · Arm swing may be limited.</string>
     <string name="detect_hint">Keep moving naturally while we check your gait.</string>
     <string name="jog_rhythm">Ease back into your usual jogging rhythm.</string>
+    <string name="coach_rail_single">Keep your shoulders relaxed and your posture upright.</string>
+    <string name="coach_rail_both">If you feel comfortable, try a slower pace and let your arms swing naturally.</string>
+    <string name="coach_rail_sustained">Consider reducing your speed to a more comfortable pace.</string>
+    <string name="coach_rail_recovery">Nice work. Keep that natural arm swing.</string>
 </resources>
