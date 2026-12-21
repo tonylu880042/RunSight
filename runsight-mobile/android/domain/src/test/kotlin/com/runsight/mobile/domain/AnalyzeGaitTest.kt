@@ -30,6 +30,36 @@ class AnalyzeGaitTest {
         }
     }
 
+    @Test fun railNeedsContinuousEvidence() {
+        val f = RailFilter()
+        assertNull(f.update(6535,true))
+        assertNull(f.update(6635,true))
+        assertNull(f.update(6735,null))
+        for (t in 6800L..7900L step 100) assertNull(f.update(t,true))
+        assertEquals(true,f.update(8000,true))
+        assertEquals(true,f.update(8100,null))
+        for (t in 8200L..8700L step 100) assertEquals(true,f.update(t,false))
+        assertEquals(false,f.update(8800,false))
+        assertNull(f.update(9200,true))
+    }
+
+    @Test fun stationaryLeftDoesNotFreezeMovingOrHiddenRight() {
+        val tracker = MotionTracker()
+        for (t in 0L..3000L step 100L) {
+            val pts = frame(t, CameraPosition.BACK_LEFT).keypoints.toMutableList()
+            pts[5] = Keypoint(370f,400f,.9f)
+            pts[6] = Keypoint(400f,400f,.9f)
+            pts[9] = Keypoint(330f,475f,.9f)
+            pts[10] = Keypoint(if (t%200L == 0L) 450f else 400f,475f,if (t<2400) .9f else .1f)
+            tracker.observe(PoseFrame(t,pts),100.0,-.7,null,LiveMotion.Contact(Side.LEFT,t,true))
+            val m = tracker.snapshot(t)!!
+            if (t >= 2100) assertEquals(true,m.leftRail)
+            if (t == 2200L) assertEquals(false,m.rightRail)
+            if (t == 3000L) assertNull(m.rightRail)
+            assertTrue(m.rail != true)
+        }
+    }
+
     @Test fun motionUsesOnlyRecentObservations() {
         val tracker = MotionTracker()
         val hit = LiveMotion.Contact(Side.LEFT, 820, true)
@@ -40,7 +70,8 @@ class AnalyzeGaitTest {
             tracker.observe(PoseFrame(t, pts), 100.0+t/20, -.7, null, hit)
         }
         val m = tracker.snapshot(900)!!
-        assertEquals(true, m.rail)
+        assertNull(m.rail)
+        assertEquals(true, m.payload()["rail_filtered"])
         assertEquals(hit, m.contact)
         assertEquals(6, m.channels.size)
         assertTrue(m.channels[2] != null)

@@ -16,6 +16,7 @@ internal class LiveAvatar(context: Context) : AvatarRig(context), Choreographer.
     override val kneeTravel get() = motion.axes[3]
     override val ankleTravel get() = motion.axes[4]
     override val ankleHeight get() = motion.axes[5]
+    override fun grip(left: Boolean) = motion.grip(left)
     override val rail get() = motion.rail
     private val choreographer = Choreographer.getInstance()
     private var due = 0L

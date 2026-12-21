@@ -221,7 +221,7 @@ private fun CoachPanel(ui: CoachUi, pairUri: String?, modifier: Modifier) = RsPa
         m?.camera?.runnerLocked == false -> AdviceCapsule(stringResource(R.string.runner_unlocked), null, Tone.WARN)
         m?.camera?.conflicted == true -> AdviceCapsule(stringResource(R.string.check_camera), null, Tone.WARN)
         running && mode == GaitMode.WALKING -> AdviceCapsule(stringResource(
-            if (m?.motion?.rail == true) R.string.walk_rail else R.string.walk_rhythm), null, Tone.NEUTRAL)
+            if (m?.motion?.holding == true) R.string.walk_rail else R.string.walk_rhythm), null, Tone.NEUTRAL)
         running && mode == GaitMode.UNKNOWN -> AdviceCapsule(stringResource(
             if (m == null || m.confidence < config.minConfidence) R.string.tracking_needed else R.string.detect_hint), null, Tone.NEUTRAL)
         slow -> AdviceCapsule(stringResource(R.string.low_speed, config.minRunningSpeedKmh), null, Tone.NEUTRAL)

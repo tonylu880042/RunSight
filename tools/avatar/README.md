@@ -40,9 +40,9 @@ Keep RunSight-Full.mp4 as the original reference. Record the revised five-stage 
 
 The comparison plays the same four seconds from each build at half speed for each gait. The final seven seconds use real time. Each inset enlarges the shoe region of its own recording. The harness drives the phone classifier with synthetic support times. Longer walking contacts are excluded from the production running GCT field, so the walking renderer estimates stance fraction from cadence. The jog renderer uses reliable bilateral GCT if available, otherwise it uses a nominal duty fraction. The image is an illustration of these signals and cannot verify an individual runner’s shoe contact.
 
-## Running replay against V4
+## Rail hold replay against the previous shoulder renderer
 
-Run `python3 tools/avatar/running_review.py runsight-mobile/android/stream/build/replay` from the repository root with the local Android gait packet exports for 2592, 2594, 2595, 2595C, 2598 and 2599. The script requires commit `0b82608` in the local Git history. It selects seven locked running excerpts from five clips (300 packets at 10 Hz) and prints a temporary project directory. Keep its private replay assets and APK local.
+Run `python3 tools/avatar/running_review.py runsight-mobile/android/stream/build/replay /path/to/previous` from the repository root with the local Android gait packet exports for 2592, 2594, 2595, 2595C, 2598 and 2599. Supply the prior packet exports and corresponding pre-filter AvatarRig.kt in the second directory. Only use trusted local source files. The script matches timestamps, joint channels and contacts before rendering. The script requires commit `9f2d9f5` in the local Git history. It selects seven locked running excerpts from five clips (300 packets at 10 Hz) and prints a temporary project directory. Keep its private replay assets and APK local.
 
 In that directory run `./gradlew --offline :app:assembleDebug` and `adb install -r app/build/outputs/apk/debug/app-debug.apk`. On a landscape 1280 × 800 emulator run the following commands in succession.
 
@@ -52,4 +52,10 @@ adb shell screenrecord --bit-rate 14000000 --time-limit 65 /sdcard/Download/runn
 adb pull /sdcard/Download/running.mp4 raw.mp4
 ```
 
-Find the first frame showing only the updated back and side views. The preceding 30 seconds show V4 and the updated renderer on the same clock. The following 30 seconds show the updated renderer alone. The harness drives a fixed replay clock and uses a separate English panel with inactive treadmill controls. It does not measure production throughput. The avatar estimates missing motion from stride phase and uses a nominal support fraction when contact duration is unavailable. The animation cannot validate actual foot strikes.
+Find the first frame showing only the updated back and side views. The preceding 30 seconds show the previous and updated back and side views on the same clock. The following 30 seconds show the updated renderer alone. The harness drives a fixed replay clock and uses a separate English panel with inactive treadmill controls. It does not measure production throughput. The avatar estimates missing motion from stride phase and uses a nominal support fraction when contact duration is unavailable. The animation cannot validate actual foot strikes.
+
+### Profiling both projections
+
+The first 30 seconds alternate draw order each frame and measure the time spent on the UI thread preparing and recording the back and side views. The harness ignores the first 60 ticks, skips undrawn ticks and reports paired sample counts, medians and p95 values in nanoseconds via `adb logcat -d -s RunningReview:I`. These timings exclude GPU completion, Compose updates and screen presentation.
+
+For an RK3288 check, use the same packet exports and screen resolution for both revisions. Run the preview without screen recording, allow one warm-up pass, then collect three passes. Check rendering separately in the production Console using a paired phone, including the 30 Hz to 20 Hz fallback and rail hold. Record the Android version, refresh rate, thermal state and whether hardware acceleration is active. Use `adb shell dumpsys gfxinfo com.ucaremedi.runsight reset` before each production run and `adb shell dumpsys gfxinfo com.ucaremedi.runsight` after it (adjust the package for variants). Check missed frames and latency alongside the replay measurements. The comparison renders extra views and does not exercise the production frame scheduler.

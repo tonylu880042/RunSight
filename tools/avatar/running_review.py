@@ -3,8 +3,9 @@ import json, shutil, subprocess, sys, tempfile
 from pathlib import Path
 src=Path(__file__).resolve().parent
 root=src.parents[1]
-reference='0b82608'
+reference='9f2d9f5'
 packets=Path(sys.argv[1])
+previous=Path(sys.argv[2])
 dest=Path(tempfile.mkdtemp(prefix='rs-running-'))
 def original(path):
     return subprocess.check_output(['git','show',reference+':runsight-console/'+path.as_posix()],cwd=root,text=True)
@@ -30,9 +31,11 @@ rows=[]
 segments=[('2594',34,60),('2592',38,17),('2592',63,17),('2598',85,64),('2599',41,50),('2595',20,44),('2595C',25,48)]
 for n,(key,start,count) in enumerate(segments):
     data=[e['payload'] for e in map(json.loads,(packets/(key+'.jsonl')).read_text().splitlines()) if e['type']=='gait.metrics']
-    for p in data[start:start+count]:
+    old=[e['payload'] for e in map(json.loads,(previous/(key+'.jsonl')).read_text().splitlines()) if e['type']=='gait.metrics']
+    for idx,p in enumerate(data[start:start+count],start):
         assert p['runner_lock']=='locked' and p['gait_mode']=='running' and p['motion'] and not p['camera_mismatch']
-        rows.append(dict(clip=key[:4],segment=n,p=p))
+        assert all(old[idx]['motion'][field]==p['motion'][field] for field in ('sample_ms','joints','contact'))
+        rows.append(dict(clip=key[:4],segment=n,p=p,old=old[idx]))
 assert len(rows)==300
 (assets/'review.json').write_text(json.dumps(rows))
 a=next(app.rglob('MainActivity.kt'))
@@ -41,15 +44,22 @@ shutil.copy(src/'RunningReview.kt',folder)
 domain=next((dest/'domain').rglob('StridePose.kt')).parent
 def current(f):
     return root/'runsight-console'/f.relative_to(dest)
-for name in ['RunningPose.kt','StridePose.kt']:
+oldClock=original((domain/'Motion.kt').relative_to(dest))
+(domain/'ReferenceClock.kt').write_text('package com.runsight.console.domain\nimport kotlin.math.*\nclass ReferenceClock '+oldClock.split('class MotionClock ')[1])
+for f in [domain/'Motion.kt',domain/'RailFilter.kt',next(app.rglob('GaitPayload.kt')),next(app.rglob('RelayGaitRepository.kt'))]:
+    shutil.copy(current(f),f)
+for name in ['RunningPose.kt','StridePose.kt','RearArm.kt']:
     shutil.copy(current(domain/name),domain/name)
 (domain/'ReferenceStride.kt').write_text(original((domain/'StridePose.kt').relative_to(dest)).replace('StridePose','ReferenceStride'))
+(domain/'ReferenceRunning.kt').write_text(original((domain/'RunningPose.kt').relative_to(dest)).replace('RunningPose','ReferenceRunning').replace('StridePose','ReferenceStride'))
 for ref in [False,True]:
     for filename in ['AvatarRig.kt','LiveAvatar.kt']:
         file=folder/filename
         s=original(file.relative_to(dest)) if ref else current(file).read_text()
+        if ref and filename=='AvatarRig.kt':
+            s=(previous/filename).read_text()
         if ref:
-            for old,new in [('AvatarRig','ReferenceRig'),('LiveAvatar','ReferenceAvatar'),('StridePose','ReferenceStride')]:
+            for old,new in [('AvatarRig','ReferenceRig'),('LiveAvatar','ReferenceAvatar'),('StridePose','ReferenceStride'),('RunningPose','ReferenceRunning')]:
                 s=s.replace(old,new)
                 file=file.with_name(file.name.replace(old,new))
         if filename=='LiveAvatar.kt':
@@ -64,6 +74,9 @@ for ref in [False,True]:
         tilt=0f
         lean=0f
     }
+    fun compare(c: Canvas, center: Float) {
+        project(c, center-110f, center+96f, .98f)
+    }
     fun project(c:Canvas, rear:Float, side:Float, scale:Float) {
         prepareStride()
         c.save()
@@ -75,6 +88,7 @@ for ref in [False,True]:
     }
 }
 """
+        if ref: s=s.replace("MotionClock()","ReferenceClock()")
         file.write_text(s)
 s=a.read_text()
 a.write_text(s[:s.index('        tts = TextToSpeech')]+"""

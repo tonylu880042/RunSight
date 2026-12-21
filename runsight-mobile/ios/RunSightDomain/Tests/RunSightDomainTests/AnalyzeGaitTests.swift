@@ -20,6 +20,38 @@ struct AnalyzeGaitTests {
         }
     }
 
+    @Test func railNeedsContinuousEvidence() {
+        var f = RailFilter()
+        #expect(f.update(6535,true) == nil)
+        #expect(f.update(6635,true) == nil)
+        #expect(f.update(6735,nil) == nil)
+        for t in stride(from: Int64(6800), through: 7900, by: 100) { #expect(f.update(t,true) == nil) }
+        #expect(f.update(8000,true) == true)
+        #expect(f.update(8100,nil) == true)
+        for t in stride(from: Int64(8200), through: 8700, by: 100) { #expect(f.update(t,false) == true) }
+        #expect(f.update(8800,false) == false)
+        #expect(f.update(9200,true) == nil)
+    }
+
+    @Test func stationaryLeftDoesNotFreezeMovingOrHiddenRight() throws {
+        var tracker = MotionTracker()
+        for t in stride(from: Int64(0), through: 3000, by: 100) {
+            var pts = frame(t, view: .backLeft).keypoints
+            pts[5] = Keypoint(x: 370, y: 400, score: 0.9)
+            pts[6] = Keypoint(x: 400, y: 400, score: 0.9)
+            pts[9] = Keypoint(x: 330, y: 475, score: 0.9)
+            pts[10] = Keypoint(x: t % 200 == 0 ? 450 : 400, y: 475, score: t < 2400 ? 0.9 : 0.1)
+            tracker.observe(PoseFrame(tsMs: t, keypoints: pts), torso: 100, sinYaw: -0.7, events: [],
+                            belt: LiveMotion.Contact(foot: .left, time: t, belt: true))
+            let snapshot = tracker.snapshot(t)
+            let m = try #require(snapshot)
+            if t >= 2100 { #expect(m.leftRail == true) }
+            if t == 2200 { #expect(m.rightRail == false) }
+            if t == 3000 { #expect(m.rightRail == nil) }
+            #expect(m.rail != true)
+        }
+    }
+
     @Test func motionUsesOnlyRecentObservations() throws {
         var tracker = MotionTracker()
         let hit = LiveMotion.Contact(foot: .left, time: 820, belt: true)
@@ -30,15 +62,18 @@ struct AnalyzeGaitTests {
             tracker.observe(PoseFrame(tsMs: t, keypoints: pts), torso: 100 + Double(t)/20,
                             sinYaw: -0.7, events: [], belt: hit)
         }
-        let m = try #require(tracker.snapshot(900))
-        #expect(m.rail == true)
+        let firstMotion = tracker.snapshot(900)
+        let m = try #require(firstMotion)
+        #expect(m.rail == nil)
+        #expect(m.payload["rail_filtered"] as? Bool == true)
         #expect(m.contact?.time == 820)
         #expect(m.channels.count == 6 && m.channels[2] != nil)
         #expect(m.channels[5] == nil)
         #expect(JSONSerialization.isValidJSONObject(m.payload))
         #expect(tracker.snapshot(1101) == nil)
         tracker.observe(frame(1250, view: .back), torso: 100, sinYaw: nil, events: [], belt: nil)
-        let reset = try #require(tracker.snapshot(1250))
+        let lastMotion = tracker.snapshot(1250)
+        let reset = try #require(lastMotion)
         #expect(reset.channels.allSatisfy { $0 == nil })
         #expect(reset.contact == nil && reset.rail == nil)
         #expect(JSONSerialization.isValidJSONObject(reset.payload))

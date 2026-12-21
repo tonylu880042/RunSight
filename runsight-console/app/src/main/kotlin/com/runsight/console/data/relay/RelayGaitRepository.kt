@@ -10,6 +10,7 @@ import com.runsight.console.domain.GaitRepository
 import com.runsight.console.domain.GaitStep
 import com.runsight.console.domain.GestureEvent
 import com.runsight.console.domain.Peer
+import com.runsight.console.domain.RailFilter
 import com.runsight.console.domain.PoseStatus
 import com.runsight.console.domain.SessionPhase
 import com.runsight.console.domain.Side
@@ -73,6 +74,7 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
     @Volatile private var phase = SessionPhase.IDLE
     private var helloTimeout: Job? = null
     private val seq = AtomicLong(0)
+    private val legacyRail = RailFilter()
     private var camera = CameraContext()
     private var lastMeasurement = -1L
     private var trackingLost = false
@@ -122,6 +124,7 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
             }
             "hello" -> if (MessageDigest.isEqual(p.optString("token").toByteArray(), token.toByteArray())) {
                 helloTimeout?.cancel()
+                legacyRail.reset()
                 camera = p.cameraContext(CameraContext())
                 lastMeasurement = -1L
                 modeCapable = false
@@ -146,7 +149,9 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
                     val incoming = o.optLong("seq", -1L)
                     if (incoming >= 0 && incoming <= lastMeasurement) return
                     if (incoming >= 0) lastMeasurement = incoming
-                    camera = p.cameraContext(camera)
+                    val next = p.cameraContext(camera)
+                    if (next.changedFrom(camera) || !next.runnerLocked || next.conflicted) legacyRail.reset()
+                    camera = next
                 }
                 dispatch(type, p)
             }.onFailure { Log.w("RunSight", "Ignored invalid gait message") }
@@ -157,7 +162,13 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
         if ((type == "gesture" || type == "gait.step") && (trackingLost || !camera.runnerLocked || camera.conflicted)) return
         when (type) {
             "gait.metrics" -> {
-                val decoded = p.gaitMetrics(camera)
+                val raw = p.gaitMetrics(camera)
+                val motion = raw.motion
+                val decoded = if (motion == null || motion.railFiltered || trackingLost || raw.confidence < .5) {
+                    legacyRail.reset()
+                    raw
+                } else raw.copy(motion = motion.copy(
+                    rail = legacyRail.update(motion.sampleMs, motion.rail), railFiltered = true))
                 if (decoded.gaitMode != null) modeCapable = true
                 val sample = if (modeCapable && decoded.gaitMode == null)
                     decoded.copy(gaitMode = GaitMode.UNKNOWN) else decoded
@@ -177,6 +188,7 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
                 val tracking = TrackingState.valueOf(p.getString("tracking").uppercase())
                 trackingLost = tracking != TrackingState.OK
                 if (trackingLost || !camera.runnerLocked || camera.conflicted) {
+                    legacyRail.reset()
                     // 使舊手機僅從 status 回報的追蹤中斷也能立刻撤回提示。
                     metrics.tryEmit(GaitMetrics(null, null, null, null, null, 0.0, 0, camera = camera,
                         gaitMode = if (modeCapable) GaitMode.UNKNOWN else null))

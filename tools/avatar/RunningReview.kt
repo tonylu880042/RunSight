@@ -12,7 +12,7 @@ import org.json.JSONArray
 import kotlin.math.*
 
 internal data class ReviewRow(val clip:String, val view:String, val source:String, val marker:Int,
-                              val ui:CoachUi, val cadence:String, val bounce:String, val knee:String, val contact:String)
+                              val ui:CoachUi, val old:CoachUi, val cadence:String, val bounce:String, val knee:String, val contact:String)
 internal val displayed = mutableStateOf<ReviewRow?>(null)
 
 /** Two detached copies follow a single playback clock. No network or treadmill connection. */
@@ -27,8 +27,11 @@ internal class RunningReview(context: Context): View(context), Choreographer.Fra
             val m = p.gaitMetrics(p.cameraContext(CameraContext())).reliable()
             require(m.motion != null && m.cadenceSpm != null && m.gaitMode == GaitMode.RUNNING)
             val ui = CoachUi(metrics=m,coaching=CoachingOutput(SessionPhase.GUARDING,null,false,gaitMode=m.gaitMode))
+            val old = row.getJSONObject("old")
+            val prior = old.gaitMetrics(old.cameraContext(CameraContext())).reliable()
+            require(prior.motion?.sampleMs == m.motion?.sampleMs)
             ReviewRow("IMG_"+row.getString("clip"),p.getString("camera_position").replace('_',' ').uppercase(),
-                "%.1f s".format(m.motion!!.sampleMs/1000.0),row.getInt("segment"),ui,
+                "%.1f s".format(m.motion!!.sampleMs/1000.0),row.getInt("segment"),ui,ui.copy(metrics=prior),
                 m.cadenceSpm!!.roundToInt().toString(),m.verticalOscillationCm?.let { "%.1f".format(it) } ?: "—",
                 m.kneeFlexionDeg?.let { "%.1f°".format(it) } ?: "—",
                 m.groundContactMs?.let { ((it.left+it.right)/2).roundToInt().toString() } ?: "—")
@@ -41,6 +44,12 @@ internal class RunningReview(context: Context): View(context), Choreographer.Fra
     private val track=0xff384351.toInt()
     private val markers=rows.indices.filter { it==0 || rows[it].clip!=rows[it-1].clip } + rows.size
     private val captions=List(rows.size) { i -> rows[i].clip + "    /    " + rows[i].view + "    /    " + rows[i].source }
+    private val oldTimes = LongArray(900)
+    private val newTimes = LongArray(900)
+    private fun report(name:String, times:LongArray) {
+        val samples = times.drop(60).filter { it > 0L }.sorted()
+        if (samples.isNotEmpty()) Log.i("RunningReview","$name count=${samples.size} medianNs=${samples[samples.size/2]} p95Ns=${samples[samples.size*95/100]}")
+    }
     private var start = 0L
     private var frame = -1
     private var solo = false
@@ -60,6 +69,10 @@ internal class RunningReview(context: Context): View(context), Choreographer.Fra
         val tick=max(0L, (n-start)*30/1_000_000_000)
         if (tick != lastTick) {
             if (tick / 900 != lastTick / 900 || lastTick < 0) {
+                if (tick == 900L || lastTick in 0L..899L) {
+                    report("original", oldTimes)
+                    report("revised", newTimes)
+                }
                 frame = -1
                 lastSegment = -1
                 solo = tick/900%2 == 1L
@@ -76,7 +89,7 @@ internal class RunningReview(context: Context): View(context), Choreographer.Fra
                         after.resetReplay()
                         lastSegment = row.marker
                     }
-                    before.bind(row.ui.metrics!!,row.ui,false,time/1_000_000)
+                    before.bind(row.old.metrics!!,row.old,false,time/1_000_000)
                     after.bind(row.ui.metrics!!,row.ui,false,time/1_000_000)
                     displayed.value=row
                     elapsed="%02d:%02d  /  00:30".format(0,i/10)
@@ -110,13 +123,19 @@ internal class RunningReview(context: Context): View(context), Choreographer.Fra
         line(16f,45f,884f,45f)
         line(450f,65f,450f,461f)
         if (!solo) {
-            label("BEFORE    /    V4",225f,77f,18f,muted,Paint.Align.CENTER)
-            label("AFTER    /    UPDATED RUNNING",675f,77f,18f,accent,Paint.Align.CENTER)
-            before.project(c,116f,318f,1f)
-            after.project(c,566f,768f,1f)
+            label("BEFORE    /    INSTANT SWITCH",225f,77f,18f,muted,Paint.Align.CENTER)
+            label("AFTER    /    STABLE GRIP",675f,77f,18f,accent,Paint.Align.CENTER)
+            val first = frame%2 == 0
+            val startNs = System.nanoTime()
+            if (first) before.compare(c,225f) else after.compare(c,675f)
+            val midNs = System.nanoTime()
+            if (first) after.compare(c,675f) else before.compare(c,225f)
+            val endNs = System.nanoTime()
+            oldTimes[frame] = if (first) midNs-startNs else endNs-midNs
+            newTimes[frame] = if (first) endNs-midNs else midNs-startNs
             for (x in 0..1) {
-                label("BACK",116f+x*450,466f,13f,muted,Paint.Align.CENTER)
-                label("SIDE",318f+x*450,466f,13f,muted,Paint.Align.CENTER)
+                label("BACK VIEW",115f+x*450,466f,13f,muted,Paint.Align.CENTER)
+                label("SIDE VIEW",321f+x*450,466f,13f,muted,Paint.Align.CENTER)
             }
         } else {
             label("BACK VIEW",225f,77f,17f,accent,Paint.Align.CENTER)
@@ -129,9 +148,22 @@ internal class RunningReview(context: Context): View(context), Choreographer.Fra
             line(l,485f,r,485f,track,4f)
             if (i>=markers[j]) line(l,485f,min(r,16f+frame*2.89f/3),485f,accent,4f)
         }
-        val rail=rows[i].ui.metrics?.motion?.rail == true
-        label(if(rail)"Possible rail hold" else "Illustrative motion",16f,520f,16f,muted)
-        label(if(solo)"Recorded gait  ·  Updated Running" else "Same gait data  ·  Synchronized playback",884f,520f,16f,white,Paint.Align.RIGHT)
+        val m=rows[i].ui.metrics?.motion
+        val status=when {
+            m?.rail == true -> "Possible grip · Both hands"
+            m?.leftRail == true -> "Possible grip · Left hand"
+            m?.rightRail == true -> "Possible grip · Right hand"
+            else -> "No confirmed grip"
+        }
+        if (solo) {
+            label(status,16f,520f,16f,accent)
+            label("Recorded gait  ·  Estimated motion",884f,520f,16f,white,Paint.Align.RIGHT)
+        } else {
+            val hold=rows[i].old.metrics?.motion?.rail == true
+            label(if (hold) "Possible grip · Both hands" else "No confirmed grip",225f,520f,16f,
+                if (hold) 0xffffbd64.toInt() else muted,Paint.Align.CENTER)
+            label(status,675f,520f,16f,accent,Paint.Align.CENTER)
+        }
         c.restore()
     }
 }

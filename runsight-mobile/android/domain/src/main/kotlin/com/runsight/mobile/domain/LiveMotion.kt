@@ -9,11 +9,14 @@ data class LiveMotion(
     val channels: List<Int?>,
     val rail: Boolean?,
     val contact: Contact?,
+    val leftRail: Boolean? = null,
+    val rightRail: Boolean? = null,
 ) {
     data class Contact(val foot: Side, val time: Long, val belt: Boolean)
 
     fun payload(): Map<String, Any?> = mapOf(
-        "v" to 1, "sample_ms" to sampleMs, "joints" to channels, "rail" to rail,
+        "v" to 1, "sample_ms" to sampleMs, "joints" to channels, "rail" to rail, "rail_filtered" to true,
+        "rail_left" to leftRail, "rail_right" to rightRail,
         "contact" to contact?.let {
             mapOf("foot" to it.foot.name.lowercase(), "ts" to it.time,
                 "source" to if (it.belt) "belt" else "midstance")
@@ -22,7 +25,10 @@ data class LiveMotion(
 }
 
 internal class MotionTracker {
-    private class Row(val t: Long, val axes: List<Double?>, val wrists: List<Double>?, val torso: Double)
+    private class Row(val t: Long, val axes: List<Double?>, val wrists: List<Double?>, val torso: Double)
+    private val left = RailFilter()
+    private val right = RailFilter()
+    private var yaw = 0.0
     private val rows = ArrayDeque<Row>()
     private var anchor: LiveMotion.Contact? = null
 
@@ -31,7 +37,7 @@ internal class MotionTracker {
         val now = f.tsMs
         rows.lastOrNull()?.let {
             if (now <= it.t) return
-            if (now - it.t > 250) { rows.clear(); anchor = null }
+            if (now - it.t > 250) { rows.clear(); anchor = null; left.reset(); right.reset() }
         }
         while (rows.isNotEmpty() && (now - rows.first().t > 1000 || rows.size >= 90)) rows.removeFirst()
         fun usable(i: Int) = f[i].score >= .43f && f[i].x.isFinite() && f[i].y.isFinite()
@@ -41,8 +47,13 @@ internal class MotionTracker {
             val yaw = sinYaw ?: return null
             return (f[i].x.toDouble() - f[i+1].x) / torso * (if (yaw < 0) 1 else -1)
         }
-        val wrists = if (sinYaw != null && usable(9) && usable(10))
-            listOf(f[9].x.toDouble(), f[9].y.toDouble(), f[10].x.toDouble(), f[10].y.toDouble()) else null
+        yaw = abs(sinYaw ?: 0.0)
+        fun visible(i: Int) = yaw >= .3 && usable(i) && f[i].score >= .55f && usable(i-4) &&
+            f[i].y - f[i-4].y > .45 * torso
+        val l = visible(9)
+        val r = visible(10)
+        val wrists = listOf(if (l) f[9].x.toDouble() else null, if (l) f[9].y.toDouble() else null,
+            if (r) f[10].x.toDouble() else null, if (r) f[10].y.toDouble() else null)
         rows.addLast(Row(now, listOf(axis(7)?.let { -it }, axis(9)?.let { -it }, axis(11),
             axis(13), axis(15), axis(15, true)), wrists, torso))
 
@@ -65,10 +76,18 @@ internal class MotionTracker {
             val scaled = (x - (lo + hi) / 2) / max(floor, (hi - lo) / 2)
             (100 * scaled.coerceIn(-1.0, 1.0)).toInt()
         }
-        val hands = rows.mapNotNull { it.wrists }
-        val rail = if (anchor?.let { last.t - it.time in 0..900 } != true || last.wrists == null || last.t - rows.first().t < 850 ||
-            hands.size < 8 || hands.size * 5 < rows.size * 4) null
-        else (0..3).all { j -> hands.maxOf { it[j] } - hands.minOf { it[j] } < .22 * last.torso }
-        return LiveMotion(last.t, axes, rail, anchor?.takeIf { last.t - it.time in 0..600 })
+        fun quiet(i: Int): Boolean? {
+            if (anchor?.let { last.t - it.time in 0..900 } != true ||
+                last.wrists[i] == null || last.t - rows.first().t < 850) return null
+            val xs = rows.mapNotNull { it.wrists[i] }
+            if (xs.size < 8 || xs.size * 5 < rows.size * 4) return null
+            val ys = rows.mapNotNull { it.wrists[i+1] }
+            return xs.max() - xs.min() < .22 * last.torso * yaw.coerceIn(.8, 1.0) &&
+                ys.max() - ys.min() < .22 * last.torso
+        }
+        val l = left.update(last.t, quiet(0))
+        val r = right.update(last.t, quiet(2))
+        val rail = if (l == false || r == false) false else if (l == true && r == true) true else null
+        return LiveMotion(last.t, axes, rail, anchor?.takeIf { last.t - it.time in 0..600 }, l, r)
     }
 }

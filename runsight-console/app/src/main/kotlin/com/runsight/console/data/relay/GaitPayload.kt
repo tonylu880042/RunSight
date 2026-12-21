@@ -101,5 +101,7 @@ private fun JSONObject.motionSample(camera: CameraContext): MotionSample? {
         val belt = when(event.opt("source")) { "belt" -> true; "midstance" -> false; else -> return null }
         MotionSample.Contact(foot, ts, belt)
     }
-    return MotionSample(time, axes, rail, hit)
+    val filtered = camera.sagittal && obj.opt("rail_filtered") == true
+    fun hand(key: String) = if (filtered) obj.opt(key) as? Boolean else null
+    return MotionSample(time, axes, rail, hit, filtered, hand("rail_left"), hand("rail_right"))
 }

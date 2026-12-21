@@ -7,7 +7,11 @@ data class MotionSample(
     val axes: List<Float?>,
     val rail: Boolean?,
     val contact: Contact?,
+    val railFiltered: Boolean = false,
+    val leftRail: Boolean? = null,
+    val rightRail: Boolean? = null,
 ) {
+    val holding get() = rail == true || (railFiltered && (leftRail == true || rightRail == true))
     data class Contact(val foot: Side, val ms: Long, val belt: Boolean)
 }
 
@@ -23,8 +27,16 @@ class MotionClock {
     val axes = FloatArray(6)
     var phase = 0f
         private set
-    var rail = false
-        private set
+    private val legacy = RailFilter()
+    private var left = false
+    private var right = false
+    private var l = 0f
+    private var r = 0f
+    val rail get() = left || right
+    fun grip(isLeft: Boolean): Float {
+        val p = if (isLeft) l else r
+        return p*p*(3f-2f*p)
+    }
     var anchored = false
         private set
     private var anchorAt = -1L
@@ -34,7 +46,12 @@ class MotionClock {
         lastSample = m.sampleMs
         at = now
         cadence = spm.toFloat()
-        rail = m.rail == true
+        val both = if (m.railFiltered) {
+            legacy.reset()
+            m.rail == true
+        } else legacy.update(m.sampleMs, m.rail) == true
+        left = both || (m.railFiltered && m.leftRail == true)
+        right = both || (m.railFiltered && m.rightRail == true)
         for (i in target.indices) target[i] = m.axes[i]
         val hit = m.contact ?: return
         if (hit.ms <= lastContact) return
@@ -56,7 +73,11 @@ class MotionClock {
     fun advance(now: Long): Boolean {
         if (at < 0 || now - at > 350) {
             anchored = false
-            rail = false
+            legacy.reset()
+            l = 0f
+            r = 0f
+            left = false
+            right = false
             error = 0f
             drawn = -1
             return false
@@ -64,6 +85,8 @@ class MotionClock {
         if (now - anchorAt > 900) anchored = false
         val dt = if (drawn < 0) 0f else (now - drawn).coerceIn(0, 200) / 1000f
         drawn = now
+        l = (l + dt * (if (left) 2f else -2f)).coerceIn(0f, 1f)
+        r = (r + dt * (if (right) 2f else -2f)).coerceIn(0f, 1f)
         val step = dt * cadence / 120f
         val correction = error.coerceIn(-step * .65f, step * .65f)
         error -= correction
