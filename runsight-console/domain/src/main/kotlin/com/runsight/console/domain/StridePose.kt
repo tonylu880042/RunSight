@@ -26,11 +26,11 @@ class StridePose {
     private fun arc(u: Float, a: Float, b: Float, startSlope: Float, endSlope: Float): Float =
         mix(a,b,ease(u)) + u*(1-u)*((1-u)*startSlope - u*endSlope)
 
-    fun solve(t: Float, walk: Float, travel: Float, duty: Float, swingBias: Float, liftBias: Float) {
-        val belt = travel.coerceIn(116f, 206f)
-        val stance = duty.coerceIn(.30f, .65f)
-        val heel = mix(-7f, -18f, walk)
-        val push = mix(48f, 41f, walk)
+    fun solve(t: Float, walk: Float, travel: Float, duty: Float, swingBias: Float, liftBias: Float, running: Boolean = false) {
+        val belt = travel.coerceIn(116f, if (running) 226f else 206f)
+        val stance = duty.coerceIn(if (running) .235f else .30f, .65f)
+        val heel = if (running) -4f else mix(-7f, -18f, walk)
+        val push = if (running) 51f else mix(48f, 41f, walk)
         val start = belt * mix(.14f, .255f, walk)
         val heelEnd = mix(.18f, .21f, walk)
         val toeStart = mix(.53f, .64f, walk)
@@ -63,7 +63,7 @@ class StridePose {
         val land = start - 10*(1-cos(heelRad)) + 14*sin(heelRad)
         val slope = -belt*(1-stance)
         val fold = mix(.27f,.15f,walk)
-        val rear = release - mix(22f,6f,walk)
+        val rear = if (running) min(release-17f, -belt*.32f) else release - mix(22f,6f,walk)
         val peak = land + mix(9f,5f,walk)
         val extension = .87f
         x = when {
@@ -74,7 +74,7 @@ class StridePose {
         val envelope = 4*s*(1-s)
         x += swingBias.coerceIn(-1f,1f)*envelope*6f
         val lift = if (s < .32f) ease(s/.32f) else 1-ease((s-.32f)/.68f)
-        val jogLift = 34f*lift + 11f*envelope
+        val jogLift = if (running) 45f*lift+12f*envelope else 34f*lift + 11f*envelope
         val walkLift = 6f*lift + 2f*envelope
         clearance = mix(jogLift,walkLift,walk)*(1f+.12f*liftBias.coerceIn(-1f,1f))
     }

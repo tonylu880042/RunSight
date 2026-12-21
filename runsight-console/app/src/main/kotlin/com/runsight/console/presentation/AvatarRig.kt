@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.*
 import android.view.View
 import com.runsight.console.domain.StridePose
+import com.runsight.console.domain.RunningPose
 import androidx.core.graphics.PathParser
 import kotlin.math.*
 
@@ -15,6 +16,9 @@ internal abstract class AvatarRig(context: Context) : View(context) {
     protected var lean = 0f
     protected var bounce = 0f
     protected var hipAlert = false
+    protected var runningPose = false
+    protected var landingFlex = 24f
+    private val run = RunningPose()
     protected var walkMix = 0f
     protected var useStridePose = false
     protected var beltTravel = 180f
@@ -24,6 +28,11 @@ internal abstract class AvatarRig(context: Context) : View(context) {
 
     // Solve once per draw. Both projections use the same shoe, clearance and stance.
     protected fun prepareStride() {
+        if (runningPose) {
+            run.update(phase, supportFraction, beltTravel, bounce, landingFlex, hipTurn, armSwing,
+                handSwing, kneeTravel, ankleTravel, ankleHeight, rail)
+            return
+        }
         if (!useStridePose) return
         val travel = ankleTravel - cos(phase*tau+.48f)
         rightFoot.solve(phase, walkMix, beltTravel, supportFraction, travel, -ankleHeight)
@@ -192,7 +201,8 @@ internal abstract class AvatarRig(context: Context) : View(context) {
     private fun rad(a:Float)=a*.017453293f
     private fun Canvas.leg(t:Float,back:Boolean,left:Boolean){
         val s=if(left)-1f else 1f
-        val foot = if (left) leftFoot else rightFoot
+        val joint = if (left) run.left else run.right
+        val foot = if (runningPose) joint.shoe else if (left) leftFoot else rightFoot
         val dx: Float
         val h: Float
         val toe: Float
@@ -213,15 +223,26 @@ internal abstract class AvatarRig(context: Context) : View(context) {
             soleHeight = 15*cos(toeRad)+max(-9*sin(toeRad),29*sin(toeRad))
         }
         val dy=ground-h-soleHeight
-        // Equal-length two-link IK, bend the knee forward. Projection keeps the same heel height.
-        val len=hypot(dx,dy)
-        val bend=sqrt(max(0f,68f*68f-len*len*.25f))/len
-        val kneeX=dx*.5f+dy*bend+5f*(s*kneeTravel-cos(tau*t+.58f))
-        val kneeY=dy*.5f-dx*bend
-        val x=if(back)s*(13f-1.1f*hipTurn*hipTurn)-1.6f*hipTurn else s*3.4f*hipTurn
-        val y=if(back)x*sin(rad(roll))-s*1.2f*hipTurn else s*.65f*roll
-        val kx=if(back)s*(10.5f+min(4f,h*.07f))-sway*.6f-1.6f*kneeTravel else kneeX
-        val ky=if(back)kneeY+y*.4f else kneeY
+        val turn = if (runningPose) run.yaw else hipTurn
+        val x: Float
+        val y: Float
+        val kx: Float
+        val ky: Float
+        if (runningPose) {
+            x = if (back) s*(13.5f-1.3f*turn*turn)-2.4f*turn else joint.hipX
+            y = if (back) x*sin(rad(roll)) - s*1.3f*turn else joint.hipY
+            kx = if (back) x*.45f+s*(4.9f+h*.052f)-sway*.5f-1.1f*kneeTravel else joint.kneeX
+            ky = joint.kneeY + if (back) y*.48f else 0f
+        } else {
+            val len=hypot(dx,dy)
+            val bend=sqrt(max(0f,68f*68f-len*len*.25f))/len
+            val kneeX=dx*.5f+dy*bend+5f*(s*kneeTravel-cos(tau*t+.58f))
+            val kneeY=dy*.5f-dx*bend
+            x=if(back)s*(13f-1.1f*hipTurn*hipTurn)-1.6f*hipTurn else s*3.4f*hipTurn
+            y=if(back)x*sin(rad(roll))-s*1.2f*hipTurn else s*.65f*roll
+            kx=if(back)s*(10.5f+min(4f,h*.07f))-sway*.6f-1.6f*kneeTravel else kneeX
+            ky=if(back)kneeY+y*.4f else kneeY
+        }
         val fx=if(back)s*(9f+min(6f,h*.11f))-sway else dx
         val fy=if(back && !useStridePose)ground-h-15f else dy
         val far=left && !back
@@ -238,7 +259,7 @@ internal abstract class AvatarRig(context: Context) : View(context) {
         }
         val thighAngle=-atan2(kx-x,ky-y)*57.29578f
         val calfAngle=-atan2(fx-kx,fy-ky)*57.29578f
-        if(back)part("thigh",x,y,thighAngle,.91f-.08f*s*hipTurn,hypot(kx-x,ky-y)/66f)
+        if(back)part("thigh",x,y,thighAngle,.91f-.08f*s*turn,hypot(kx-x,ky-y)/66f)
         part("calf",kx,ky,calfAngle,if(back).89f else 1f,hypot(fx-kx,fy-ky)/65f,far)
         if(back){
             val reveal=((toe-8)/60f).coerceIn(0f,1f)
@@ -250,13 +271,39 @@ internal abstract class AvatarRig(context: Context) : View(context) {
         }
         if(focus==Focus.FEET)light(fx,fy+6f,if(back)19f else 28f,17f,true)
     }
+    // Rear projection: the returning elbow passes in front of the jersey edge,
+    // while the opposite hand disappears behind the torso.
+    private fun Canvas.runningArm(s: Float, top: Boolean) {
+        val depth = s*run.elbow
+        val hand = s*run.wrist
+        val x = s*(30f+1.7f*depth)
+        val y = -19f-2.1f*depth
+        val ex = s*(39f + 3.3f*depth + 1.8f*hand)
+        val ey = y + 51f - 15f*depth*depth - 6f*depth
+        if (!top) {
+            val wx = ex - s*(22f - 5f*hand)
+            val wy = ey - 5f + 24f*hand
+            part("wrist",ex,ey,-atan2(wx-ex,wy-ey)*57.29578f,.9f,hypot(wx-ex,wy-ey)/55f)
+        } else {
+            save()
+            val edge = 33f - 11f*depth
+            if (s < 0) clipRect(-68f,-38f,-edge,64f) else clipRect(edge,-38f,68f,64f)
+        }
+        part("arm",x,y,-atan2(ex-x,ey-y)*57.29578f,.94f+.10f*depth,hypot(ex-x,ey-y)/54f)
+        if (top) restore()
+    }
+
     // Front-to-back depth affects the cap, elbow width, forearm projection and occlusion.
     private fun Canvas.arm(back:Boolean,left:Boolean,top:Boolean=false){
         val s=if(left)-1f else 1f
+        if (runningPose && back && !rail) {
+            runningArm(s,top)
+            return
+        }
         // Shoulder extension opposes the leading leg. The wrist follows the elbow.
         val walk = if (useStridePose) walkMix else 0f
-        val depth = if (rail) -.45f else s*(armSwing + walk*.60f*(cos(tau*phase-.22f)-armSwing))
-        val hand = if (rail) -.60f else s*(handSwing + walk*.65f*(cos(tau*phase-.51f)-handSwing))
+        val depth = if (rail) -.45f else if (runningPose) s*run.elbow else s*(armSwing + walk*.60f*(cos(tau*phase-.22f)-armSwing))
+        val hand = if (rail) -.60f else if (runningPose) s*run.wrist else s*(handSwing + walk*.65f*(cos(tau*phase-.51f)-handSwing))
         val x=if(back)s*(30f+depth*2.1f) else -3f-2.7f*depth
         val y=-19f-1.7f*depth
         if(rail){
@@ -304,8 +351,10 @@ internal abstract class AvatarRig(context: Context) : View(context) {
         }
         // A curved waistband and displaced center seam project the pelvis around its vertical axis.
         save();rotate(roll)
-        val seam=-8f*hipTurn
-        scale(1f-.052f*hipTurn*hipTurn,1f)
+        val turn = if (runningPose) run.yaw else hipTurn
+        val seam = -8f*turn
+        if (runningPose) { translate(-1.7f*turn,0f); skew(-.085f*turn,0f) }
+        scale(1f-.052f*turn*turn,1f)
         part("hip",0f,0f)
         rule(-24f,-5f,seam,0f,0xff6386ab.toInt(),1.4f)
         rule(seam,0f,24f,-5f,0xff6386ab.toInt(),1.4f)
@@ -326,10 +375,14 @@ internal abstract class AvatarRig(context: Context) : View(context) {
         } else strideScale*(amplitude*.9f+1.5f)*cos(2*tau*(phase-.135f))
         sway=if(back)4.5f*transfer+1.2f*hipTurn else 0f
         roll=if(back)tilt.coerceIn(-7f,7f)*.76f-3.4f*transfer else 1.5f*hipTurn
-        val hipY=296f+hop
+        if (runningPose) {
+            sway = if (back) run.shift else 0f
+            roll = if (back) tilt.coerceIn(-7f,7f)*.75f - run.shift*.72f else 2f*run.yaw
+        }
+        val hipY=if (runningPose) 462f-run.ground*1.13f else 296f+hop
         ground=(462f-hipY)/1.13f
         save();translate(x,hipY);scale(1.13f,1.13f);translate(sway,0f)
-        if(back && (if(useStridePose) leftFoot.clearance > rightFoot.clearance else curve(lift,other)>curve(lift,phase))){
+        if(back && (if(runningPose) run.left.shoe.clearance > run.right.shoe.clearance else if(useStridePose) leftFoot.clearance > rightFoot.clearance else curve(lift,other)>curve(lift,phase))){
             leg(phase,true,false);leg(other,true,true)
         }else{
             leg(other,back,true)
@@ -341,11 +394,14 @@ internal abstract class AvatarRig(context: Context) : View(context) {
         if(!rail){ if(back)rotate(-2.7f*transfer-roll*.33f) else rotate(lean*(1f-.60f*walk)) }
         translate(0f,-57f)
         if(back){
-            val turn=if(rail)0f else armSwing
+            val turn=if(rail)0f else if (runningPose) -run.shoulder else armSwing
             skew(.062f*turn,0f)
             arm(true,true);arm(true,false)
             part("back",0f,0f,0f,1f-.035f*turn*turn,1f)
-            if(!rail)arm(true,turn<0f,true)
+            if (runningPose && !rail) {
+                arm(true,true,true)
+                arm(true,false,true)
+            } else if (!rail) arm(true,turn<0f,true)
             part("rearHead",2.5f*turn,-48f,2.6f*transfer)
         }else{
             arm(false,true)

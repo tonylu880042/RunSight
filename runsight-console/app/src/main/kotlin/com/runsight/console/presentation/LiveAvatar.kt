@@ -22,6 +22,7 @@ internal class LiveAvatar(context: Context) : AvatarRig(context), Choreographer.
     private var previous = 0L
     private var posted = false
     private var active = false
+    private var targetFlex = 24f
     private var targetStride = 1f
     private var targetWalk = 0f
     private var targetDuty = .38f
@@ -51,19 +52,23 @@ internal class LiveAvatar(context: Context) : AvatarRig(context), Choreographer.
         val mode = ui.coaching.gaitMode
         val walking = mode == GaitMode.WALKING || (mode == null && slow)
         if (mode != GaitMode.UNKNOWN) {
-            useStridePose = walking || mode == GaitMode.SLOW_JOG
+            runningPose = mode == GaitMode.RUNNING
+            useStridePose = walking || mode == GaitMode.SLOW_JOG || runningPose
+            targetFlex = m.kneeFlexionDeg?.toFloat()?.coerceIn(14f,40f) ?: 24f
             targetWalk = if (walking) 1f else 0f
             val gct = m.groundContactMs
             // A support fraction spans one full same-foot cycle. Walking GCT is not on the wire.
             targetDuty = when {
                 walking -> (.61f - (spm.toFloat()-95f)*.0012f).coerceIn(.54f,.63f)
+                runningPose && gct != null -> ((gct.left+gct.right)*spm/240000).toFloat().coerceIn(.235f,.435f)
+                runningPose -> .31f
                 gct != null -> ((gct.left+gct.right)*spm/240000).toFloat().coerceIn(.31f,.46f)
                 else -> .38f
             }
-            if (!active) { walkMix = targetWalk; supportFraction = targetDuty }
+            if (!active) { walkMix = targetWalk; supportFraction = targetDuty; landingFlex = targetFlex }
         }
         val length = ui.economy?.stepLengthM
-        targetTravel = if (length != null && length.isFinite()) (length*292).toFloat().coerceIn(116f,206f) else 175f
+        targetTravel = if (length != null && length.isFinite()) (length*292).toFloat().coerceIn(116f,if (runningPose) 226f else 206f) else 175f
         if (!active) beltTravel = targetTravel
         targetStride = when {
             walking -> .32f
@@ -124,6 +129,7 @@ internal class LiveAvatar(context: Context) : AvatarRig(context), Choreographer.
             showContact = motion.anchored
             phase = motion.phase
             val k = if (dt == 0L) 1f else 1f - exp(-dt / 85_000_000f)
+            landingFlex += k * (targetFlex - landingFlex)
             walkMix += k * (targetWalk - walkMix)
             supportFraction += k * (targetDuty - supportFraction)
             beltTravel += k * (targetTravel - beltTravel)
