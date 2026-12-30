@@ -3,7 +3,6 @@ package com.runsight.console.data.relay
 import android.util.Log
 import com.runsight.console.BuildConfig
 import com.runsight.console.domain.CameraContext
-import com.runsight.console.domain.CoachingConfig
 import com.runsight.console.domain.GaitMetrics
 import com.runsight.console.domain.GaitMode
 import com.runsight.console.domain.GaitRepository
@@ -37,7 +36,6 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.security.MessageDigest
@@ -136,7 +134,7 @@ class RelayGaitRepository(private val relayUrl: String, consoleName: String) : G
                     JSONObject()
                         .put("console_name", consoleName)
                         .put("runner", JSONObject().put("height_cm", JSONObject.NULL))
-                        .put("targets", JSONObject().put("cadence_spm", JSONArray(listOf(CoachingConfig().cadenceMinSpm, 180.0)))),
+                        .put("targets", JSONObject()),
                 )
                 sendPhase()
             } else {

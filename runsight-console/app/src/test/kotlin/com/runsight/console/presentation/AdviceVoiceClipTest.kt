@@ -3,6 +3,7 @@ package com.runsight.console.presentation
 import com.runsight.console.domain.CoachingAdvice
 import com.runsight.console.domain.Issue
 import com.runsight.console.domain.Side
+import com.runsight.console.domain.OnboardingCue
 import com.runsight.console.domain.RailCue
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
@@ -31,6 +32,22 @@ class AdviceVoiceClipTest {
                 .filter { it.getString("locale") == locale && it.getString("group") == "rail" }
             assertEquals(RailCue.entries.map { it.clipId }.toSet(), rail.map { it.getString("id") }.toSet())
             for (item in rail) assertEquals(item.getString("spoken_text"), resources[item.getString("id")])
+        }
+    }
+
+    @Test fun onboardingTextAndIdsMatchTheVoiceManifest() {
+        val clips = JSONObject(File("../../docs/coach_voice_manifest_onboarding_v1.json").readText()).getJSONArray("clips")
+        for ((locale, dir) in listOf("en-US" to "values", "zh-TW" to "values-zh-rTW")) {
+            val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(File("src/main/res/$dir/strings.xml")).getElementsByTagName("string")
+            val resources = (0 until xml.length).map { xml.item(it) }
+                .associate { it.attributes.getNamedItem("name").nodeValue to it.textContent }
+            val onboarding = (0 until clips.length()).map { clips.getJSONObject(it) }
+                .filter { it.getString("locale") == locale && it.getString("group") == "onboarding" }
+            assertEquals(OnboardingCue.entries.map { it.clipId }.toSet(), onboarding.map { it.getString("id") }.toSet())
+            for (item in onboarding) {
+                assertEquals(item.getString("spoken_text"), resources[item.getString("id")]?.replace("\\'", "'"))
+            }
         }
     }
 
@@ -129,10 +146,16 @@ class AdviceVoiceClipTest {
             "coach_bounce_train",
         )
 
+        val onboardingClipIds = OnboardingCue.entries.map { it.clipId }
+
         val voiceRoot = File("src/main/assets/voice")
-        for (clipId in allClipIds + railClipIds + trainClipIds) {
+        for (clipId in allClipIds + railClipIds + trainClipIds + onboardingClipIds) {
             val enFile = File(voiceRoot, "en/$clipId.m4a")
             assertTrue(enFile.isFile && enFile.length() > 1024, "Missing or empty English clip: ${enFile.path}")
+        }
+        for (clipId in onboardingClipIds) {
+            val zhFile = File(voiceRoot, "zh-rTW/$clipId.m4a")
+            assertTrue(zhFile.isFile && zhFile.length() > 1024, "Missing or empty zh-rTW clip: ${zhFile.path}")
         }
     }
 }

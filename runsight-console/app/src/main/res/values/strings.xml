@@ -31,7 +31,7 @@
     <string name="chip_guarding">Live coaching</string>
     <string name="bar_warmup">Warm-up %1$s / %2$s</string>
     <string name="bar_baseline">Personal baseline %1$s / %2$s</string>
-    <string name="msg_met">Target reached. Hold it!</string>
+    <string name="msg_met">Machine setting adjusted.</string>
     <string name="msg_good">Good form. Keep the rhythm.</string>
     <string name="msg_idle">Press Start: 30 s warm-up, then 60 s to learn your form</string>
 
@@ -141,4 +141,18 @@
     <string name="summary_top_cues">Top cues</string>
     <string name="summary_solid_form">Solid form throughout this run.</string>
     <string name="summary_footer">Press Start Again to run, or hold Next Person to clear.</string>
+    <string name="steady_cadence">Steady rhythm, about %1$d steps per minute</string>
+    <string name="recovered_rhythm">Nice work. You are back in rhythm.</string>
+    <string name="recovered_stride">Your feet are landing closer to you.</string>
+    <string name="recovered_bounce">You are bouncing less now.</string>
+    <string name="recovered_hips">Your hips are staying more level.</string>
+    <string name="recovered_balance">Your steps are more even now.</string>
+    <string name="recovered_lean">Your upper body is back at its earlier angle.</string>
+    <string name="recovered_form">Your form is back in your usual range.</string>
+    <string name="coach_welcome">Welcome to RunSight. Warm up at an easy pace, and I\'ll start tracking your form once you run.</string>
+    <string name="coach_onboarding_camera">I can\'t see your full stride yet. Please check that your whole body is in the camera view.</string>
+    <string name="coach_onboarding_walk">You\'re in a walking warm-up. Whenever you\'re ready to run, I\'ll begin learning your form.</string>
+    <string name="coach_onboarding_baseline">Warm-up complete. Run at a comfortable pace for the next minute while I learn your baseline.</string>
+    <string name="coach_onboarding_guarding">Your baseline is set. Live form coaching is now active, and I\'ll let you know if anything needs adjusting.</string>
+    <string name="coach_onboarding_steady">Your form looks steady and balanced. Keep up this rhythm.</string>
 </resources>

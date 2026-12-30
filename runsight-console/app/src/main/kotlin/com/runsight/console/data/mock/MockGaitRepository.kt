@@ -4,6 +4,7 @@ import com.runsight.console.domain.GaitMetrics
 import com.runsight.console.domain.GaitRepository
 import com.runsight.console.domain.GaitStep
 import com.runsight.console.domain.GestureEvent
+import com.runsight.console.domain.MotionSample
 import com.runsight.console.domain.Peer
 import com.runsight.console.domain.PoseStatus
 import com.runsight.console.domain.SessionPhase
@@ -33,7 +34,7 @@ import kotlin.random.Random
 
 /**
  * 手機端接上前，給 HUD 開發用的假步態（10 Hz）。數值跟著跑步機走，調速度／坡度就能觸發建議：
- * - 步頻 = 140 + 速度 × 4 → 7 km/h 以下低於 170（CADENCE_LOW）
+ * - 步頻 = 140 + 速度 × 4 → 比速度補償後的個人基準低逾 5 spm 時提醒
  * - 垂直振幅 = 5.5 + 速度 × 0.4 − 坡度 × 0.3 → 12 km/h、坡度 0 超過 10 cm；坡度 +1 即回到 10 以內
  * - 骨盆下沉 = 4 + (速度 − 12) × 1.5 → 14 km/h 以上超過 8°（PELVIC_DROP）；降速 0.5 即改善
  * - 疲勞：在 11 km/h 以上持續跑，60 秒內前傾 +8°、步頻 −12、骨盆 +4° 逐漸累積 → 約 45 秒觸發 FORM_FATIGUE；降速即重置
@@ -48,6 +49,7 @@ class MockGaitRepository(treadmill: Flow<TreadmillFeed>) : GaitRepository {
     override val gestures: Flow<GestureEvent> = emptyFlow()
     override val poseStatus: Flow<PoseStatus> = flowOf(PoseStatus(TrackingState.OK, 60.0, 11.0, ThermalState.NOMINAL, 80))
 
+    private val origin = System.currentTimeMillis()
     private var stepCount = 0
     private var left = true
     private var lastSpeed = 0.0
@@ -67,8 +69,10 @@ class MockGaitRepository(treadmill: Flow<TreadmillFeed>) : GaitRepository {
         val vo = 5.5 + t.speedKmh * 0.4 - t.inclinePct * 0.3
         val baseDrop = 4 + max(0.0, t.speedKmh - 12) * 1.5
         var nextStep = start
+        var lastContact: MotionSample.Contact? = null
         while (true) {
             val now = System.currentTimeMillis()
+            val sampleMs = (now - origin).coerceAtLeast(1L)
             val secs = (now - start) / 1000.0
             val fatigue = if (t.speedKmh >= 11) (secs / 60).coerceAtMost(1.0) else 0.0
             val cadence = baseCadence - 12 * fatigue
@@ -78,13 +82,16 @@ class MockGaitRepository(treadmill: Flow<TreadmillFeed>) : GaitRepository {
             if (now >= nextStep) {
                 // 速度 13 以上偶爾出現交叉步。
                 val offset = 4 + Random.nextDouble(-1.5, 1.5) - if (t.speedKmh >= 13 && Random.nextInt(4) == 0) 6 else 0
-                stepEvents.tryEmit(GaitStep(if (left) Side.LEFT else Side.RIGHT, now, offset))
+                val foot = if (left) Side.LEFT else Side.RIGHT
+                stepEvents.tryEmit(GaitStep(foot, now, offset))
+                lastContact = MotionSample.Contact(foot, sampleMs, belt = true)
                 left = !left
                 stepCount++
                 nextStep += stepMs.toLong()
             }
             // 左腳支撐時右髖下沉（正），右腳支撐時左髖下沉（負）。
             val tilt = sin(2 * PI * now / (stepMs * 2)) * drop * 0.8
+            val freshContact = lastContact?.takeIf { sampleMs - it.ms in 0..600 }
             emit(
                 GaitMetrics(
                     cadenceSpm = cadence + Random.nextDouble(-1.0, 1.0),
@@ -96,6 +103,12 @@ class MockGaitRepository(treadmill: Flow<TreadmillFeed>) : GaitRepository {
                     stepCount = stepCount,
                     trunkLeanDeg = 5 + 8 * fatigue + Random.nextDouble(-0.5, 0.5),
                     beltPositionCm = belt + Random.nextDouble(-1.0, 1.0),
+                    motion = MotionSample(
+                        sampleMs = sampleMs,
+                        axes = List(6) { null },
+                        rail = false,
+                        contact = freshContact,
+                    ),
                 ),
             )
             delay(100)

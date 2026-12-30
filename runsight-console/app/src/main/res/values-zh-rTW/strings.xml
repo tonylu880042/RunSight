@@ -25,7 +25,7 @@
     <string name="chip_guarding">Guarding 即時守護</string>
     <string name="bar_warmup">暖身 %1$s / %2$s</string>
     <string name="bar_baseline">建立個人基準 %1$s / %2$s</string>
-    <string name="msg_met">已達標，保持住！</string>
+    <string name="msg_met">機台設定已調整</string>
     <string name="msg_good">跑姿良好，保持節奏</string>
     <string name="msg_idle">按 Start 開始；前 30 秒暖身、接著 60 秒建立個人基準</string>
 
@@ -135,4 +135,18 @@
     <string name="summary_top_cues">主要提醒</string>
     <string name="summary_solid_form">整趟跑姿穩定，表現優秀！</string>
     <string name="summary_footer">按 Start Again 繼續跑，或長按 Next Person 清除紀錄。</string>
+    <string name="steady_cadence">節奏穩定，約每分鐘 %1$d 步</string>
+    <string name="recovered_rhythm">很好，節奏回來了。</string>
+    <string name="recovered_stride">很好，落腳點更靠近身體了。</string>
+    <string name="recovered_bounce">很好，上下彈跳變小了。</string>
+    <string name="recovered_hips">很好，兩邊的髖部更平穩了。</string>
+    <string name="recovered_balance">很好，左右腳的節奏更一致了。</string>
+    <string name="recovered_lean">很好，上身回到剛才的角度了。</string>
+    <string name="recovered_form">很好，跑姿回到剛才的狀態了。</string>
+    <string name="coach_welcome">歡迎使用 RunSight。先輕鬆暖身，等你起跑後我會為你分析跑姿。</string>
+    <string name="coach_onboarding_camera">目前還看不到完整跑姿。請確認手機鏡頭有拍到全身。</string>
+    <string name="coach_onboarding_walk">目前是健走暖身。等你準備好起跑時，我就會開始記錄你的跑姿。</string>
+    <string name="coach_onboarding_baseline">暖身完成。接下來一分鐘用你舒服的節奏跑，我正在建立你的個人基準。</string>
+    <string name="coach_onboarding_guarding">個人基準建立完成。即時跑姿守護已經啟動，有需要調整我會隨時提醒你。</string>
+    <string name="coach_onboarding_steady">目前跑姿很穩定，保持這個節奏。</string>
 </resources>

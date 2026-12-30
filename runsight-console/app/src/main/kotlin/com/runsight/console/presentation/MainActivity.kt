@@ -66,8 +66,10 @@ class MainActivity : ComponentActivity() {
                     vm.events.collect { e ->
                         when (e) {
                             CoachEvent.CancelSpeech -> voice.cancel()
+                            is CoachEvent.Recovery -> voice.recovery(e.issue) { vm.voiceStarted(null) }
                             is CoachEvent.Speak -> voice.speak(e.advice) { vm.voiceStarted(null) }
                             is CoachEvent.Rail -> voice.speak(e.cue) { vm.voiceStarted(e.cue) }
+                            is CoachEvent.Onboarding -> voice.speak(e.cue)
                             CoachEvent.Chime -> tone.startTone(ToneGenerator.TONE_PROP_ACK, 250)
                         }
                     }

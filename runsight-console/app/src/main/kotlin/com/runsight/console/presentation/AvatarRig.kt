@@ -18,6 +18,7 @@ internal abstract class AvatarRig(context: Context) : View(context) {
     protected var bounce = 0f
     protected var hipAlert = false
     protected var runningPose = false
+    protected var standing = false
     protected var landingFlex = 24f
     private val run = RunningPose()
     protected var walkMix = 0f
@@ -29,6 +30,10 @@ internal abstract class AvatarRig(context: Context) : View(context) {
 
     // Solve once per draw. Both projections use the same shoe, clearance and stance.
     protected fun prepareStride() {
+        if (standing) {
+            bracing = 0f
+            return
+        }
         // Rail evidence constrains the hands only. Never change the measured stride.
         bracing = (grip(true) + grip(false)) * .5f
         if (runningPose) {
@@ -57,12 +62,12 @@ internal abstract class AvatarRig(context: Context) : View(context) {
     protected val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val bold = Typeface.create("sans-serif", Typeface.BOLD)
     private val face = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    protected val blue = 0xff78bdff.toInt()
-    protected val teal = 0xff42e5c5.toInt()
-    protected val dim = 0xffa6b6ca.toInt()
-    protected val gold = 0xffffbe56.toInt()
-    protected val white = 0xfff4f8ff.toInt()
-    protected val line = 0xff384351.toInt()
+    protected val blue = 0xff7cb9f5.toInt()
+    protected val teal = 0xff4ade80.toInt()
+    protected val dim = 0xffb5bcc8.toInt()
+    protected val gold = 0xfff4c779.toInt()
+    protected val white = 0xffffffff.toInt()
+    protected val line = 0xff313640.toInt()
 
     // Bake the vector layers once. Coordinates are relative to each joint.
     private class Sprite(val pixels:Bitmap,val dx:Float,val dy:Float)
@@ -191,7 +196,7 @@ internal abstract class AvatarRig(context: Context) : View(context) {
         drawText(s,x,y,ink)
     }
     protected fun Canvas.metric(label:String,x:Float,y:Float,s:String,accent:Int=blue){
-        txt(label,x,y,13f,accent,true);txt(s,x,y+28,24f,if(s=="—")dim else white,true)
+        txt(label,x,y,17f,accent,true);txt(s,x,y+30,28f,if(s=="—")dim else white,true)
     }
     // One sagittal ankle trajectory drives both cameras. Stance moves with the belt.
     private val reach=floatArrayOf(23f,6f,-11f,-28f,-45f,-60f,-70f,-61f,-32f,6f,34f,36f)
@@ -433,7 +438,91 @@ internal abstract class AvatarRig(context: Context) : View(context) {
         rule(seam-4f,-6f,seam+4f,-6f,0xff9cb1d0.toInt(),1.6f)
         restore()
     }
+    private fun Canvas.standingLeg(back: Boolean, left: Boolean) {
+        val s = if (left) -1f else 1f
+        val dy = ground - 15f
+        val x = if (back) s * 13f else 0f
+        val fx = if (back) s * 11f else if (left) -5f else 5f
+        val kx: Float
+        val ky: Float
+        if (back) {
+            kx = s * 11.5f
+            ky = dy * .5f
+        } else {
+            val len = hypot(fx, dy).coerceAtLeast(1f)
+            val bend = sqrt(max(0f, 68f * 68f - len * len * .25f)) / len
+            kx = fx * .5f + dy * bend
+            ky = dy * .5f - fx * bend
+        }
+        val far = left && !back
+        val center = if (back) 0f else 8f
+        save(); translate(fx + center, ground)
+        scale(if (back) 18f else 32f, 4f); ink.shader = floor; ink.alpha = 220
+        drawCircle(0f, 0f, 1f, ink); ink.shader = null; ink.alpha = 255; restore()
+        val thighAngle = -atan2(kx - x, ky) * 57.29578f
+        val calfAngle = -atan2(fx - kx, dy - ky) * 57.29578f
+        if (back) part(thighSprite, x, 0f, thighAngle, .91f, hypot(kx - x, ky) / 66f)
+        part(calfSprite, kx, ky, calfAngle, if (back) .89f else 1f, hypot(fx - kx, dy - ky) / 65f, far)
+        if (back) {
+            part(heelSprite, fx, dy, 0f, .91f, 1f)
+        } else {
+            part(thighSprite, x, 0f, thighAngle, 1f, hypot(kx - x, ky) / 66f, far)
+            part(shoeSprite, fx, dy, 0f, far = far)
+        }
+    }
+
+    private fun Canvas.standingArm(back: Boolean, left: Boolean) {
+        val s = if (left) -1f else 1f
+        if (back) {
+            val x = s * 30f
+            val y = -19f
+            val a = s * 10f
+            val ex = x + 54f * .90f * sin(rad(a))
+            val ey = y + 54f * .90f * cos(rad(a))
+            val b = s * 4f
+            part(wristSprite, ex, ey, -b, .92f, .80f)
+            part(armSprite, x, y, -a, 1f, .90f)
+        } else {
+            val x = if (left) -1f else -3f
+            val y = -19f
+            val a = if (left) -2f else -7f
+            val ex = x + 54f * .94f * sin(rad(a))
+            val ey = y + 54f * .94f * cos(rad(a))
+            val b = a + 18f
+            part(armSprite, x, y, -a, 1f, .94f, left)
+            part(wristSprite, ex, ey, -b, .96f, .84f, left)
+        }
+    }
+
     protected fun Canvas.runner(x:Float,back:Boolean){
+        if (standing) {
+            val breath = sin(seconds * 1.8f)
+            sway = 0f
+            roll = 0f
+            val hipY = 292f + 0.6f * breath
+            ground = (462f - hipY) / 1.13f
+            save(); translate(x, hipY); scale(1.13f, 1.13f)
+            standingLeg(back, true)
+            if (back) standingLeg(true, false)
+            part(hipSprite, 0f, 0f, 0f, if (back) 1f else .81f)
+            if (!back) standingLeg(false, false)
+            save()
+            if (!back) rotate(2f)
+            translate(0f, -57f - 1.2f * breath)
+            if (back) {
+                standingArm(true, true); standingArm(true, false)
+                part(backSprite, 0f, 0f)
+                part(rearHeadSprite, 0f, -48f, 0f)
+            } else {
+                standingArm(false, true)
+                part(sideSprite, 0f, 0f)
+                part(headSprite, 6f, -48f, -2f)
+                standingArm(false, false)
+            }
+            restore()
+            restore()
+            return
+        }
         val other=(phase+.5f)%1f
         val walk = if (useStridePose) walkMix else 0f
         val transfer = if (!back) 0f else cos(tau*(phase-.136f-.11f*walk))*(1f-.4f*bracing)

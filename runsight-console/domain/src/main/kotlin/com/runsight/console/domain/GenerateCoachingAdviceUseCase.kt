@@ -2,7 +2,6 @@ package com.runsight.console.domain
 
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 
 /** 門檻都是校正旋鈕：上線後依實測資料調整。 */
 data class CoachingConfig(
@@ -15,7 +14,6 @@ data class CoachingConfig(
     val minConfidence: Double = 0.5,
     /** 舊手機未回報步態時，低於此速度視為健走／慢走暖身：凍結跑步基準計時且不發跑步姿態警報。 */
     val minRunningSpeedKmh: Double = 6.5,
-    val cadenceMinSpm: Double = 170.0,
     /** 配速每變化 +1 km/h，個人基準預期步頻的自然偏移量（spm）。 */
     val cadenceSpeedSlopeSpmPerKmh: Double = 3.0,
     /** 配速每變化 +1 km/h，個人基準預期前傾角的自然偏移量（度）。 */
@@ -64,6 +62,13 @@ data class CoachingOutput(
     val activeRailSpeech: RailCue? = null,
     /** 跑步結束（FINISHED）時的單次跑姿摘要。 */
     val summary: RunSummary? = null,
+    val steadyCadence: Int? = null,
+    val recovered: Issue? = null,
+    val recoverySpeech: Issue? = null,
+    val activeRecovery: Issue? = null,
+    val confirmedWalk: Boolean = false,
+    val onboardingSpeech: OnboardingCue? = null,
+    val activeOnboardingSpeech: OnboardingCue? = null,
 ) {
     val formDrift: Int get() = drifted.size
 }
@@ -98,13 +103,22 @@ class GenerateCoachingAdviceUseCase(
     private var spoken = false
     private var lastSpokeMs: Long? = null
     private val rail = RailCoaching()
+    private val onboarding = OnboardingCoaching()
 
+    private val feedback = CoachingFeedback(config)
+    private var walkingSince: Long? = null
+    private var confirmedWalk = false
+    private var pendingAdvice: CoachingAdvice? = null
     private var pendingSince: Long? = null
 
     // Give asynchronous preparation a short reservation. An unavailable engine is not a spoken cue.
     fun voiceStarted(nowMs: Long, cue: RailCue?) {
-        pendingSince = null
         if (cue != null) rail.started(cue)
+        if (cue == null && pendingAdvice != null && pendingAdvice == active && clearSinceMs == null) {
+            feedback.started(nowMs, pendingAdvice, drift, baseline, baselineSpeedKmh)
+        }
+        pendingAdvice = null
+        pendingSince = null
         lastSpokeMs = nowMs
     }
     private var drift = emptySet<Issue>()
@@ -113,7 +127,8 @@ class GenerateCoachingAdviceUseCase(
     private var lastSampleMs: Long? = null
     private var rebuildSince: Long? = null
     private var recalibrating = false
-    private val directions = mutableMapOf<Issue, Pair<Int, Side?>>()
+    private data class Evidence(val direction: Int, val side: Side?, val contact: Boolean, val signals: Set<Issue>)
+    private val directions = mutableMapOf<Issue, Evidence>()
 
     // 單次跑步統計（供 FINISHED 時產生 RunSummary）
     private var guardedMs = 0L
@@ -152,7 +167,18 @@ class GenerateCoachingAdviceUseCase(
         lastCoachingMode = coachingMode
 
         // A treadmill tick is not a new camera observation.
+        feedback.checkLoad(t)
         val measured = sample?.reliable(config.minConfidence)
+        if (t.status != WorkoutStatus.RUNNING || nowMs - modeAt > 600 ||
+            (measured != null && (measured.gaitMode != GaitMode.WALKING ||
+                reference?.let { measured.camera.changedFrom(it) } == true))) {
+            walkingSince = null
+            confirmedWalk = false
+        }
+        if (measured?.gaitMode == GaitMode.WALKING && t.status == WorkoutStatus.RUNNING) {
+            val since = walkingSince ?: nowMs.also { walkingSince = it }
+            confirmedWalk = nowMs - since >= config.sustainMs
+        }
         if (measured != null) {
             mode = measured.gaitMode
             modeAt = nowMs
@@ -167,6 +193,7 @@ class GenerateCoachingAdviceUseCase(
         wasScoringPaused = scoringPaused
         val phase = phaseOf(t)
         fun output(formDue: Boolean = false): CoachingOutput {
+            val runningS = (t.elapsedS - excludedSeconds).coerceAtLeast(0)
             val available = pendingSince?.let { nowMs - it < 5_000 } != true &&
                 lastSpokeMs?.let { nowMs - it < config.voiceCooldownMs } != true
             val priority = formDue && active?.issue == Issue.BELT_DRIFT
@@ -174,14 +201,50 @@ class GenerateCoachingAdviceUseCase(
             val sayRail = railDue?.takeIf { available && !sayForm }
             if (sayForm) {
                 rail.clearPlayback()
+                onboarding.clearPlayback()
+                onboarding.markCoachingAlert()
                 spoken = true
             }
-            if (sayRail != null) rail.select(sayRail)
-            if (sayForm || sayRail != null) {
+            if (sayRail != null) {
+                rail.select(sayRail)
+                onboarding.clearPlayback()
+                if (sayRail != RailCue.RECOVERY) onboarding.markCoachingAlert()
+            }
+            val praise = if (available && measured != null && active == null && !rail.holding && sayRail == null)
+                feedback.selectSpeech(nowMs) else null
+            if (praise != null) onboarding.clearPlayback()
+            if (sayForm || sayRail != null || praise != null) {
+                pendingAdvice = active.takeIf { sayForm }
                 if (awaitAudioStart) pendingSince = nowMs else voiceStarted(nowMs, sayRail)
             }
-            return CoachingOutput(phase, active, sayForm, drift, baseline, recalibrating,
-                (t.elapsedS - excludedSeconds).coerceAtLeast(0), mode, sayRail, rail.playing)
+            val cameraReady = measured != null && !measured.camera.conflicted &&
+                measured.camera.runnerLocked && measured.confidence in config.minConfidence..1.0
+            val onboardingDue = onboarding.update(
+                nowMs = nowMs,
+                t = t,
+                phase = phase,
+                runningS = runningS,
+                measured = measured.takeIf { cameraReady },
+                baseline = baseline,
+                recalibrating = recalibrating,
+                scoringPaused = scoringPaused,
+                confirmedWalk = confirmedWalk,
+                hasActiveAlert = active != null,
+                railHolding = rail.holding,
+            )
+            val onboardingAvailable = pendingSince?.let { nowMs - it < 5_000 } != true &&
+                lastSpokeMs?.let { nowMs - it < OnboardingCoaching.MIN_GAP_MS } != true &&
+                !sayForm && sayRail == null && praise == null && active == null && !rail.holding
+            val sayOnboarding = onboardingDue?.takeIf { onboardingAvailable }
+            if (sayOnboarding != null) onboarding.select(sayOnboarding, nowMs)
+            // 進階訓練不建議降速／升坡。只改輸出、保留原建議，切回守護時目標仍在。
+            val shown = if (coachingMode == CoachingMode.TRAIN)
+                active?.copy(targetSpeedKmh = null, targetInclinePct = null) else active
+            return CoachingOutput(phase, shown, sayForm, drift, baseline, recalibrating,
+                runningS, mode, sayRail, rail.playing,
+                steadyCadence = if (phase == SessionPhase.WARMUP || phase == SessionPhase.BASELINE) feedback.steadyCadence() else null,
+                recovered = feedback.display(nowMs), recoverySpeech = praise, activeRecovery = feedback.speaking,
+                confirmedWalk = confirmedWalk, onboardingSpeech = sayOnboarding, activeOnboardingSpeech = onboarding.playing)
         }
         if (mode == GaitMode.SLOW_JOG || mode == GaitMode.RUNNING) {
             if (baselineMode != null && mode != baselineMode) {
@@ -218,6 +281,7 @@ class GenerateCoachingAdviceUseCase(
             if (recalibrating) clearBaseline()
             return output()
         }
+        if (rail.holding) feedback.clear() else feedback.observe(nowMs, m)
         if (phase == SessionPhase.GUARDING && baseline == null && baselineSamples.isEmpty()) recalibrating = true
         if (phase == SessionPhase.BASELINE || recalibrating) {
             if (recalibrating && rebuildSince == null) rebuildSince = nowMs
@@ -253,7 +317,7 @@ class GenerateCoachingAdviceUseCase(
         val worse = degraded(m, t)
         val priority = m.camera.priority
         if (rail.holding && active != null && active?.issue != Issue.BELT_DRIFT) clearAdvice()
-        val issues = detect(m, worse, t)
+        val issues = detect(m, worse)
         val oblique = m.camera.position?.oblique == true
         // 單一斜角無法分離側移和前傾，不能用它湊足疲勞訊號。
         drift = if (oblique) worse - Issue.TRUNK_LEAN else worse
@@ -264,10 +328,12 @@ class GenerateCoachingAdviceUseCase(
                 continue
             }
             val cue = adviceFor(issue, m, t, nowMs, coachingMode)
-            val key = cue.direction to cue.side
-            if (directions.put(issue, key) != key) onsetMs[issue] = nowMs
+            val key = Evidence(cue.direction, cue.side, cue.usesContactTime,
+                if (issue == Issue.FORM_FATIGUE) drift else emptySet())
+            val previous = directions.put(issue, key)
+            if (previous != key) onsetMs[issue] = nowMs
             if (active?.issue == issue && (active?.direction != cue.direction || active?.side != cue.side ||
-                    active?.usesContactTime != cue.usesContactTime)) {
+                    active?.usesContactTime != cue.usesContactTime || (previous != null && previous.signals != key.signals))) {
                 active = null
                 clearSinceMs = null
             }
@@ -299,6 +365,7 @@ class GenerateCoachingAdviceUseCase(
             spoken = false
             issueCounts[due] = (issueCounts[due] ?: 0) + 1
         }
+        feedback.check(nowMs, m, issues, active)
     }
 
     /** 相對個人基準惡化的項目（依目前配速相對基準配速做線性生理補償）。 */
@@ -319,14 +386,14 @@ class GenerateCoachingAdviceUseCase(
         Issue.TRUNK_LEAN, Issue.CHECK_SIDE_VIEW -> m.trunkLeanDeg != null
         Issue.OVERSTRIDE -> m.overstrideCm != null && m.kneeFlexionDeg != null
         Issue.BELT_DRIFT -> m.beltPositionCm != null
-        Issue.ASYMMETRY -> m.balanceLeftPct != null
+        Issue.ASYMMETRY -> m.hasReliableTimingView && m.balanceLeftPct != null
         Issue.CADENCE_LOW -> m.cadenceSpm != null
         Issue.VERTICAL_OSCILLATION_HIGH -> m.verticalOscillationCm != null
         Issue.FORM_FATIGUE -> listOfNotNull(m.cadenceSpm, m.pelvicDropMaxDeg, m.verticalOscillationCm,
             m.trunkLeanDeg.takeUnless { m.camera.position?.oblique == true }).size >= config.fatigueMinSignals
     }
 
-    private fun detect(m: GaitMetrics, worse: Set<Issue>, t: TreadmillState): Set<Issue> = buildSet {
+    private fun detect(m: GaitMetrics, worse: Set<Issue>): Set<Issue> = buildSet {
         val oblique = m.camera.position?.oblique == true
         beltDriftCm(m)?.let { if (abs(it) > config.beltMaxDriftCm) add(Issue.BELT_DRIFT) }
         if (rail.holding) return@buildSet
@@ -338,13 +405,8 @@ class GenerateCoachingAdviceUseCase(
             val stiffKnee = m.kneeFlexionDeg?.let { it < config.overstrideMaxKneeFlexionDeg } == true
             if (over > config.overstrideMaxCm && stiffKnee) add(Issue.OVERSTRIDE)
         }
-        // 慢跑（6.5–9 km/h）時生理步頻下限隨速度放寬（如 7 km/h 為 166 spm），9 km/h 以上維持 cadenceMinSpm（170 spm）。
-        if (mode == GaitMode.SLOW_JOG) {
-            if (Issue.CADENCE_LOW in worse) add(Issue.CADENCE_LOW)
-        } else {
-            val effectiveCadenceMin = min(config.cadenceMinSpm, 152.0 + t.speedKmh * 2.0)
-            m.cadenceSpm?.let { if (it < effectiveCadenceMin) add(Issue.CADENCE_LOW) }
-        }
+        // Compare both jogging and running with the runner's speed-adjusted baseline.
+        if (Issue.CADENCE_LOW in worse) add(Issue.CADENCE_LOW)
         m.verticalOscillationCm?.let { vo ->
             if (vo > config.voMaxCm || Issue.VERTICAL_OSCILLATION_HIGH in worse) add(Issue.VERTICAL_OSCILLATION_HIGH)
         }
@@ -353,7 +415,10 @@ class GenerateCoachingAdviceUseCase(
                 add(if (oblique) Issue.CHECK_SIDE_VIEW else Issue.TRUNK_LEAN)
             }
         }
-        m.balanceLeftPct?.let { if (abs(it - 50) > config.balanceMaxDevPct) add(Issue.ASYMMETRY) }
+        // Do not assign a side when framing or camera geometry needs correction.
+        if (m.hasReliableTimingView) {
+            m.balanceLeftPct?.let { if (abs(it - 50) > config.balanceMaxDevPct) add(Issue.ASYMMETRY) }
+        }
     }
 
     private fun beltDriftCm(m: GaitMetrics) = m.beltPositionCm?.let { p -> baseline?.beltCm?.let { p - it } }
@@ -376,7 +441,7 @@ class GenerateCoachingAdviceUseCase(
                 val drop = requireNotNull(m.pelvicDropMaxDeg)
                 val support = when {
                     // 膝踝可支援下沉量測，足部時序不足時只給整體提示。
-                    m.stepTimeMs == null && m.groundContactMs == null -> null
+                    !m.hasReliableTimingView || (m.stepTimeMs == null && m.groundContactMs == null) -> null
                     abs(drop.left - drop.right) < 1.0 -> null
                     drop.left > drop.right -> Side.LEFT
                     else -> Side.RIGHT
@@ -423,6 +488,8 @@ class GenerateCoachingAdviceUseCase(
     }
 
     private fun clearAdvice() {
+        feedback.clear()
+        pendingAdvice = null
         onsetMs.clear()
         directions.clear()
         clearSinceMs = null
@@ -481,10 +548,13 @@ class GenerateCoachingAdviceUseCase(
         wasScoringPaused = false
         mode = null
         modeAt = -1L
+        walkingSince = null
+        confirmedWalk = false
         baselineMode = null
         pendingSince = null
         lastSpokeMs = null
         rail.resetSession()
+        onboarding.reset()
         guardedMs = 0L
         goodFormMs = 0L
         lastGuardedTickMs = null

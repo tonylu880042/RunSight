@@ -1,9 +1,11 @@
 package com.runsight.console.presentation
 
 import android.os.SystemClock
+import com.runsight.console.domain.OnboardingCue
 import com.runsight.console.domain.RailCue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.runsight.console.domain.Issue
 import com.runsight.console.domain.CoachingAdvice
 import com.runsight.console.domain.CoachingMode
 import com.runsight.console.domain.CoachingOutput
@@ -57,6 +59,8 @@ sealed interface CoachEvent {
     data object CancelSpeech : CoachEvent
     data class Speak(val advice: CoachingAdvice) : CoachEvent
     data class Rail(val cue: RailCue) : CoachEvent
+    data class Recovery(val issue: Issue) : CoachEvent
+    data class Onboarding(val cue: OnboardingCue) : CoachEvent
     data object Chime : CoachEvent
 }
 
@@ -66,7 +70,9 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
 
     private var coach = GenerateCoachingAdviceUseCase(awaitAudioStart = true)
     private var lastMetrics: GaitMetrics? = null
+    private var lastRecovery: Issue? = null
     private var lastRail: RailCue? = null
+    private var lastOnboarding: OnboardingCue? = null
     fun voiceStarted(cue: RailCue?) = coach.voiceStarted(SystemClock.elapsedRealtime(), cue)
 
     private var lastAdvice: CoachingAdvice? = null
@@ -121,11 +127,16 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
             !online || peer == null || m == null -> coach(NO_GAIT, t, clock, coachingMode)
             else -> coach(if (fresh) m else null, t, clock, coachingMode)
         }
-        if ((lastRail != null && lastRail != out.activeRailSpeech) ||
+        if ((lastRecovery != null && lastRecovery != out.activeRecovery) ||
+            (lastRail != null && lastRail != out.activeRailSpeech) ||
+            (lastOnboarding != null && lastOnboarding != out.activeOnboardingSpeech &&
+                !out.speak && out.railSpeech == null && out.recoverySpeech == null) ||
             (lastRail == null && lastAdvice != null && lastAdvice != out.advice)) {
             _events.tryEmit(CoachEvent.CancelSpeech)
         }
+        lastRecovery = out.activeRecovery
         lastRail = out.activeRailSpeech
+        lastOnboarding = out.activeOnboardingSpeech
         lastAdvice = out.advice
 
         // 跑步機（1 Hz）與階段變化轉給手機；metrics 10 Hz 觸發的重算不重送。
@@ -135,8 +146,10 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
         lastPhase = out.phase
 
         val met = t?.let { out.advice?.isMetBy(it) }
+        out.recoverySpeech?.let { _events.tryEmit(CoachEvent.Recovery(it)) }
         out.railSpeech?.let { _events.tryEmit(CoachEvent.Rail(it)) }
         if (out.speak) _events.tryEmit(CoachEvent.Speak(out.advice!!))
+        out.onboardingSpeech?.let { _events.tryEmit(CoachEvent.Onboarding(it)) }
         if (met == true && !wasMet) _events.tryEmit(CoachEvent.Chime)
         wasMet = met == true
 
@@ -169,8 +182,10 @@ class CoachViewModel(private val treadmill: TreadmillRepository, private val gai
     fun nextPerson() {
         coach = GenerateCoachingAdviceUseCase(awaitAudioStart = true)
         lastMetrics = null
-        if (lastAdvice != null || lastRail != null) {
+        if (lastAdvice != null || lastRail != null || lastRecovery != null || lastOnboarding != null) {
+            lastRecovery = null
             lastRail = null
+            lastOnboarding = null
             lastAdvice = null
             _events.tryEmit(CoachEvent.CancelSpeech)
         }

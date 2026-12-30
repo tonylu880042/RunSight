@@ -85,3 +85,14 @@ fun adviceClipId(a: CoachingAdvice): String? {
         }
     }
 }
+
+internal fun recoveryText(issue: Issue): Int = when (issue) {
+    Issue.CADENCE_LOW -> R.string.recovered_rhythm
+    Issue.OVERSTRIDE -> R.string.recovered_stride
+    Issue.VERTICAL_OSCILLATION_HIGH -> R.string.recovered_bounce
+    Issue.PELVIC_DROP -> R.string.recovered_hips
+    Issue.ASYMMETRY -> R.string.recovered_balance
+    Issue.TRUNK_LEAN -> R.string.recovered_lean
+    Issue.FORM_FATIGUE -> R.string.recovered_form
+    Issue.BELT_DRIFT, Issue.CHECK_SIDE_VIEW -> error("No recovery for setup or position cues")
+}

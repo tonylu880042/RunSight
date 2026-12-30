@@ -90,6 +90,32 @@ class CoachingV3Test {
     }
 
     @Test
+    fun switchingToTrainDropsTargetsOfActiveAdviceWithoutWaitingForANewSample() {
+        // 疲勞（降速目標）與單項振幅（升坡目標）
+        for ((issue, bad) in listOf(
+            Issue.FORM_FATIGUE to metrics(cadence = 160.0, vo = 11.5, drop = 10.0),
+            Issue.VERTICAL_OSCILLATION_HIGH to metrics(vo = 11.5),
+        )) {
+            val coach = GenerateCoachingAdviceUseCase()
+            var now = warmupAndBaseline(coach, CoachingMode.GUARD)
+            val t = treadmill(WorkoutStatus.RUNNING, 96)
+            var before: CoachingAdvice? = null
+            for (i in 0..40) {
+                before = coach(bad.copy(motion = bad.motion?.copy(sampleMs = now)), t, now, CoachingMode.GUARD).advice
+                now += 100L
+            }
+            assertNotNull(before)
+            assertEquals(issue, before.issue)
+            assertTrue(before.targetSpeedKmh != null || before.targetInclinePct != null)
+
+            val switched = coach(null, t, now, CoachingMode.TRAIN)
+            assertEquals(before.copy(targetSpeedKmh = null, targetInclinePct = null), switched.advice)
+            assertEquals(false, switched.speak)
+            assertEquals(before, coach(null, t, now, CoachingMode.GUARD).advice)
+        }
+    }
+
+    @Test
     fun finishedWorkoutProducesRunSummaryAndClearsOnNextRun() {
         val coach = GenerateCoachingAdviceUseCase()
         var now = warmupAndBaseline(coach, CoachingMode.GUARD)

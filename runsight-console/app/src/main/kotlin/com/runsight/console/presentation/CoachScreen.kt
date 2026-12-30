@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.runsight.console.R
+import com.runsight.designsystem.R as DsR
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -26,19 +27,13 @@ import androidx.compose.ui.unit.sp
 import com.runsight.console.domain.CoachingConfig
 import com.runsight.console.domain.CoachingMode
 import com.runsight.console.domain.GaitMode
-import com.runsight.console.domain.Issue
 import com.runsight.console.domain.SessionPhase
-import com.runsight.console.domain.Side
 import com.runsight.console.domain.TreadmillLink
 import com.runsight.console.domain.WorkoutStatus
 import com.runsight.designsystem.ActionButton
 import com.runsight.designsystem.ActionStyle
 import com.runsight.designsystem.AdviceCapsule
-import com.runsight.designsystem.BackView
 import com.runsight.designsystem.RsChip
-import com.runsight.designsystem.RunnerSkeletons
-import com.runsight.designsystem.SideView
-import com.runsight.designsystem.Footprint
 import com.runsight.designsystem.PhaseBar
 import com.runsight.designsystem.Preset
 import com.runsight.designsystem.PresetColumn
@@ -48,12 +43,12 @@ import com.runsight.designsystem.RsPanel
 import com.runsight.designsystem.StatTile
 import com.runsight.designsystem.Tone
 import com.runsight.designsystem.TopBar
+import com.runsight.designsystem.heartbeat
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.max
 
 private val config = CoachingConfig()
 private val inclinePresets = listOf("Flat" to 0.0, "Roll" to 2.0, "Hill" to 4.0, "Climb" to 6.0, "Peak" to 8.0)
@@ -68,13 +63,13 @@ fun CoachScreen(ui: CoachUi, vm: CoachViewModel, onClose: () -> Unit) {
     val advice = ui.coaching.advice
     val targetTone = if (ui.adviceMet == true) Tone.GOOD else Tone.WARN
 
-    Column(Modifier.fillMaxSize().background(RsColors.Bg).padding(10.dp)) {
+    Column(Modifier.fillMaxSize().background(RsColors.Bg).padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
         val (status, statusColor) = headerStatus(ui)
         val chip = ui.peer?.let { if (it.mock) stringResource(R.string.phone_mock) else stringResource(R.string.phone_model, it.deviceModel) }
             ?: stringResource(if (ui.online) R.string.phone_none else R.string.server_offline)
         TopBar(status, statusColor, chip, if (ui.peer == null) RsColors.Warn else RsColors.TextDim, rememberClock(), onClose)
 
-        Row(Modifier.weight(1f).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.weight(1f).padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             PresetColumn(
                 title = "Incline",
                 value = t?.inclinePct?.let { "%.0f".format(it) } ?: "--",
@@ -83,19 +78,21 @@ fun CoachScreen(ui: CoachUi, vm: CoachViewModel, onClose: () -> Unit) {
                 selected = t?.let { s -> inclinePresets.indexOfFirst { abs(it.second - s.inclinePct) < 0.05 }.takeIf { it >= 0 } },
                 target = advice?.targetInclinePct?.let { "%.0f%%".format(it) },
                 targetTone = targetTone,
+                connected = controllable,
                 enabled = controllable && running,
                 onPreset = { vm.setIncline(inclinePresets[it].second) },
                 onMinus = { t?.let { vm.nudgeIncline(it.inclinePct, -1.0) } },
                 onPlus = { t?.let { vm.nudgeIncline(it.inclinePct, 1.0) } },
-                modifier = Modifier.width(150.dp).fillMaxHeight(),
+                modifier = Modifier.width(230.dp).fillMaxHeight(),
             )
 
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CoachPanel(ui, vm.pairUri, Modifier.weight(1f).fillMaxWidth())
-                Row(Modifier.height(80.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.height(94.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                     val e = ui.economy
-                    StatTile("Heart rate", t?.heartRateBpm?.toString() ?: "--", "bpm", Modifier.weight(1f))
-                    StatTile("Step length", e?.let { "%.2f".format(it.stepLengthM) } ?: "--", "m", Modifier.weight(1f))
+                    StatTile("Heart rate", t?.heartRateBpm?.toString() ?: "--", "BPM", Modifier.weight(1f), DsR.drawable.rs_heart,
+                        Modifier.heartbeat(t?.heartRateBpm ?: 0))
+                    StatTile("Step length", e?.let { "%.2f".format(it.stepLengthM) } ?: "--", "M", Modifier.weight(1f))
                     StatTile("Vertical ratio", e?.verticalRatioPct?.let { "%.1f".format(it) } ?: "--", "%", Modifier.weight(1f))
                     StatTile("Time", t?.let { "%d:%02d".format(it.elapsedS / 60, it.elapsedS % 60) } ?: "--", "", Modifier.weight(1f))
                 }
@@ -109,37 +106,38 @@ fun CoachScreen(ui: CoachUi, vm: CoachViewModel, onClose: () -> Unit) {
                 selected = t?.let { s -> speedPresets.indexOfFirst { abs(it.second - s.speedKmh) < 0.05 }.takeIf { it >= 0 } },
                 target = advice?.targetSpeedKmh?.let { "%.1f".format(it) },
                 targetTone = targetTone,
+                connected = controllable,
                 enabled = controllable && running,
                 onPreset = { vm.setSpeed(speedPresets[it].second) },
                 onMinus = { t?.let { vm.nudgeSpeed(it.speedKmh, -0.5) } },
                 onPlus = { t?.let { vm.nudgeSpeed(it.speedKmh, 0.5) } },
-                modifier = Modifier.width(150.dp).fillMaxHeight(),
+                modifier = Modifier.width(230.dp).fillMaxHeight(),
             )
         }
 
-        Row(Modifier.height(64.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.height(92.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
             ActionButton(
-                "↻ Next Person", ActionStyle.NEUTRAL, enabled = !running, onClick = {},
-                // 只有 150dp 寬：19sp 約 141dp，再大會被截。
-                modifier = Modifier.width(150.dp), sub = "Hold to clear stats", onLongClick = vm::nextPerson, textSize = 19.sp,
+                "Next Person", DsR.drawable.rs_refresh, ActionStyle.NEUTRAL, enabled = !running, onClick = {},
+                modifier = Modifier.width(225.dp), sub = "Hold to clear stats", onLongClick = vm::nextPerson,
             )
             ActionButton(
-                if (t?.status == WorkoutStatus.FINISHED || t?.status == WorkoutStatus.PAUSED) "▶  Start Again" else "▶  Start",
-                ActionStyle.PRIMARY, enabled = controllable && !running, onClick = vm::start, modifier = Modifier.weight(1f),
+                if (t?.status == WorkoutStatus.FINISHED || t?.status == WorkoutStatus.PAUSED) "Start Again" else "Start",
+                DsR.drawable.rs_play, ActionStyle.PRIMARY, enabled = controllable && !running, onClick = vm::start,
+                modifier = Modifier.weight(1f),
             )
             ActionButton(
-                "■  Stop", ActionStyle.DANGER,
+                "Stop", DsR.drawable.rs_stop, ActionStyle.DANGER,
                 enabled = running || t?.status == WorkoutStatus.PAUSED, onClick = vm::stop, modifier = Modifier.weight(1f),
             )
             val trainMode = ui.coachingMode == CoachingMode.TRAIN
             ActionButton(
                 stringResource(if (trainMode) R.string.mode_train else R.string.mode_guard),
-                if (trainMode) ActionStyle.PRIMARY else ActionStyle.NEUTRAL,
+                if (trainMode) DsR.drawable.rs_train else DsR.drawable.rs_shield,
+                if (trainMode) ActionStyle.SELECTED else ActionStyle.NEUTRAL,
                 enabled = true,
                 onClick = vm::toggleCoachingMode,
-                modifier = Modifier.width(150.dp),
+                modifier = Modifier.width(225.dp),
                 sub = stringResource(if (trainMode) R.string.mode_train_sub else R.string.mode_guard_sub),
-                textSize = 18.sp,
             )
         }
     }
@@ -159,6 +157,9 @@ private fun CoachPanel(ui: CoachUi, pairUri: String?, modifier: Modifier) = RsPa
     val elapsed = ui.coaching.runningS
 
     val guide = ui.consoleGuide(config)
+    val steady = ui.coaching.steadyCadence?.takeIf { guide?.warning != true }?.let {
+        stringResource(R.string.steady_cadence, it)
+    }
     if (guide?.expanded == true) {
         return@RsPanel CoachingCheck(guide, ui.treadmill?.status == WorkoutStatus.PAUSED)
     }
@@ -169,14 +170,9 @@ private fun CoachPanel(ui: CoachUi, pairUri: String?, modifier: Modifier) = RsPa
         GaitMode.WALKING, GaitMode.UNKNOWN -> true
         else -> false
     }
-    val base = ui.coaching.baseline
-    val issue = advice?.issue
-    val drifted = ui.coaching.drifted
-    val fatigued = issue == Issue.FORM_FATIGUE
-    fun hot(i: Issue) = issue == i || (fatigued && i in drifted)
 
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        RsLabel(stringResource(R.string.back_view), Modifier.weight(1f), size = 12.sp)
+        RsLabel(stringResource(R.string.back_view), Modifier.weight(1f))
         when {
             running && mode == GaitMode.UNKNOWN -> RsChip(stringResource(R.string.walk_chip), Tone.NEUTRAL)
             running && mode == GaitMode.WALKING -> RsChip(stringResource(R.string.walk_chip), Tone.NEUTRAL)
@@ -195,73 +191,56 @@ private fun CoachPanel(ui: CoachUi, pairUri: String?, modifier: Modifier) = RsPa
                 if (phase == SessionPhase.GUARDING) Tone.GOOD else Tone.NEUTRAL,
             )
         }
-        RsLabel(stringResource(R.string.side_view), Modifier.weight(1f), size = 12.sp, align = TextAlign.End)
+        RsLabel(stringResource(R.string.side_view), Modifier.weight(1f), align = TextAlign.End)
     }
 
     if (guide != null) CoachingStrip(guide)
-    val drop = m?.pelvicDropMaxDeg?.let { max(it.left, it.right) }
-    if (running && m?.motion != null && m.cadenceSpm?.let { it in 30.0..300.0 } == true) {
-        androidx.compose.runtime.key(m.camera.epoch, m.camera.position, m.camera.lens) {
-            androidx.compose.ui.viewinterop.AndroidView(
-                factory = { LiveAvatar(it) },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                update = { it.bind(m, ui, slow) },
-            )
-        }
-    } else RunnerSkeletons(
-        back = BackView(
-            pelvicTiltDeg = m?.pelvicTiltDeg,
-            pelvicDropDeg = drop,
-            pelvisWarn = !slow && (hot(Issue.PELVIC_DROP) || (drop != null && drop > config.pelvicDropMaxDeg)),
-            footprints = ui.steps.map { (s, at) -> Footprint(s.foot == Side.LEFT, s.lateralOffsetCm, at) },
-        ),
-        side = SideView(
-            cadenceSpm = m?.cadenceSpm?.takeIf { running && !slow },
-            cadenceWarn = !slow && hot(Issue.CADENCE_LOW),
-            bounceCm = m?.verticalOscillationCm,
-            bounceWarn = !slow && (hot(Issue.VERTICAL_OSCILLATION_HIGH) || (m?.verticalOscillationCm?.let { it > config.voMaxCm } == true)),
-            leanDeg = m?.trunkLeanDeg?.takeUnless { m.camera.position?.oblique == true },
-            baselineLeanDeg = base?.leanDeg?.takeUnless { m?.camera?.position?.oblique == true },
-            leanWarn = !slow && hot(Issue.TRUNK_LEAN),
-            beltDriftCm = m?.beltPositionCm?.let { p -> base?.beltCm?.let { p - it } },
-            beltLimitCm = config.beltMaxDriftCm,
-            beltWarn = !slow && hot(Issue.BELT_DRIFT),
-        ),
-        modifier = Modifier.weight(1f).fillMaxWidth(),
-    )
+    androidx.compose.runtime.key(m?.camera?.epoch, m?.camera?.position, m?.camera?.lens) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { LiveAvatar(it) },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            update = { it.bind(m, ui, running, slow) },
+        )
+    }
 
     Spacer(Modifier.height(8.dp))
     when {
-        m?.camera?.runnerLocked == false -> AdviceCapsule(stringResource(R.string.runner_unlocked), null, Tone.WARN)
-        m?.camera?.conflicted == true -> AdviceCapsule(stringResource(R.string.check_camera), null, Tone.WARN)
+        m?.camera?.runnerLocked == false -> AdviceCapsule(stringResource(R.string.runner_unlocked), Tone.WARN)
+        m?.camera?.conflicted == true -> AdviceCapsule(stringResource(R.string.check_camera), Tone.WARN)
         running && mode == GaitMode.WALKING -> AdviceCapsule(stringResource(
-            if (m?.motion?.holding == true) R.string.walk_rail else R.string.walk_rhythm), null, Tone.NEUTRAL)
+            when {
+                !ui.coaching.confirmedWalk -> R.string.detect_hint
+                m?.motion?.holding == true -> R.string.walk_rail
+                else -> R.string.walk_rhythm
+            }), Tone.NEUTRAL)
         running && mode == GaitMode.UNKNOWN -> AdviceCapsule(stringResource(
-            if (m == null || m.confidence < config.minConfidence) R.string.tracking_needed else R.string.detect_hint), null, Tone.NEUTRAL)
-        slow -> AdviceCapsule(stringResource(R.string.low_speed, config.minRunningSpeedKmh), null, Tone.NEUTRAL)
+            if (m == null || m.confidence < config.minConfidence) R.string.tracking_needed else R.string.detect_hint), Tone.NEUTRAL)
+        slow -> AdviceCapsule(stringResource(R.string.low_speed, config.minRunningSpeedKmh), Tone.NEUTRAL)
         ui.coaching.recalibrating && m != null && m.confidence >= config.minConfidence ->
-            AdviceCapsule(stringResource(R.string.rebuilding), null, Tone.NEUTRAL)
+            AdviceCapsule(stringResource(R.string.rebuilding), Tone.NEUTRAL)
         phase != SessionPhase.IDLE && (m == null || m.confidence !in config.minConfidence..1.0) ->
-            AdviceCapsule(stringResource(R.string.tracking_needed), null, Tone.WARN)
+            AdviceCapsule(stringResource(R.string.tracking_needed), Tone.WARN)
         phase == SessionPhase.WARMUP ->
-            PhaseBar(stringResource(R.string.bar_warmup, mmss(elapsed), mmss(config.warmupEndS)), elapsed / config.warmupEndS.toFloat())
+            PhaseBar(steady ?: stringResource(R.string.bar_warmup, mmss(elapsed), mmss(config.warmupEndS)), elapsed / config.warmupEndS.toFloat())
         phase == SessionPhase.BASELINE -> {
             val total = config.baselineEndS - config.warmupEndS
             val done = elapsed - config.warmupEndS
-            PhaseBar(stringResource(R.string.bar_baseline, mmss(done), mmss(total)), done / total.toFloat())
+            PhaseBar(steady ?: stringResource(R.string.bar_baseline, mmss(done), mmss(total)), done / total.toFloat())
         }
-        advice != null && ui.adviceMet == true -> AdviceCapsule(stringResource(R.string.msg_met), "✓", Tone.GOOD)
-        advice != null -> AdviceCapsule(LocalContext.current.adviceText(advice), null, Tone.WARN)
+        running && ui.coaching.recovered != null && advice == null ->
+            AdviceCapsule(stringResource(recoveryText(requireNotNull(ui.coaching.recovered))), Tone.GOOD)
+        advice != null && ui.adviceMet == true -> AdviceCapsule(stringResource(R.string.msg_met), Tone.GOOD)
+        advice != null -> AdviceCapsule(LocalContext.current.adviceText(advice), Tone.WARN)
         phase == SessionPhase.GUARDING && (m?.cadenceSpm == null || m.verticalOscillationCm == null ||
             (m.camera.lateral && m.pelvicDropMaxDeg == null) || (m.camera.sagittal && m.trunkLeanDeg == null)) ->
-            AdviceCapsule(stringResource(R.string.partial_view), null, Tone.NEUTRAL)
+            AdviceCapsule(stringResource(R.string.partial_view), Tone.NEUTRAL)
         phase == SessionPhase.GUARDING -> AdviceCapsule(stringResource(when {
             m?.camera?.position?.straight == true -> R.string.view_straight
             m?.camera?.position?.sideOn == true -> R.string.view_side
             m?.camera?.position?.oblique == true -> R.string.view_oblique
             else -> R.string.msg_good
-        }), null, Tone.GOOD)
-        else -> AdviceCapsule(stringResource(R.string.msg_idle), null, Tone.NEUTRAL)
+        }), Tone.GOOD)
+        else -> AdviceCapsule(stringResource(R.string.msg_idle), Tone.NEUTRAL)
     }
 }
 
@@ -271,7 +250,7 @@ private fun headerStatus(ui: CoachUi): Pair<String, Color> {
     return when (ui.treadmill?.status) {
         WorkoutStatus.RUNNING -> stringResource(when (ui.coaching.gaitMode) {
             GaitMode.UNKNOWN -> R.string.detecting
-            GaitMode.WALKING -> R.string.walking
+            GaitMode.WALKING -> if (ui.coaching.confirmedWalk) R.string.walking else R.string.detecting
             GaitMode.SLOW_JOG -> R.string.slow_jog
             else -> R.string.status_running
         }) to RsColors.Good

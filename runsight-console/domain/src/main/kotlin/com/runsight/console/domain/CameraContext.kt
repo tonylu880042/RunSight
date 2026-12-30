@@ -93,3 +93,7 @@ fun GaitMetrics.reliable(minConfidence: Double = 0.5): GaitMetrics {
 }
 
 private fun Sided<Double>.validTimes() = left.isFinite() && right.isFinite() && left > 0 && right > 0
+
+/** Legacy phones omit setup. Never assign a side while the phone requests repositioning. */
+internal val GaitMetrics.hasReliableTimingView: Boolean
+    get() = setup == null || setup.hint == "clear"

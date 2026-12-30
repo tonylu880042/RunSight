@@ -4,7 +4,9 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.runsight.console.R
+import com.runsight.console.domain.OnboardingCue
 import com.runsight.console.domain.RailCue
+import com.runsight.console.domain.Issue
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -21,8 +23,10 @@ internal fun useRecordedVoice(id: String, chinese: Boolean) =
     !(chinese && id == "coach_long_step_right")
 
 interface CoachVoice {
+    fun recovery(issue: Issue, started: () -> Unit)
     fun speak(advice: CoachingAdvice, started: () -> Unit)
     fun speak(cue: RailCue, started: () -> Unit)
+    fun speak(cue: OnboardingCue, started: () -> Unit = {})
     fun cancel()
     fun release()
 }
@@ -52,6 +56,9 @@ class AndroidCoachVoice(context: Context) : CoachVoice {
     private var released = false
     private val chinese get() = appContext.resources.configuration.locales[0].language == "zh"
 
+    override fun recovery(issue: Issue, started: () -> Unit) =
+        play(null, appContext.getString(recoveryText(issue)), started)
+
     override fun speak(advice: CoachingAdvice, started: () -> Unit) =
         play(adviceClipId(advice), appContext.adviceText(advice), started)
 
@@ -61,6 +68,18 @@ class AndroidCoachVoice(context: Context) : CoachVoice {
             RailCue.BOTH -> R.string.coach_rail_both
             RailCue.SUSTAINED -> R.string.coach_rail_sustained
             RailCue.RECOVERY -> R.string.coach_rail_recovery
+        }
+        play(cue.clipId, appContext.getString(res), started)
+    }
+
+    override fun speak(cue: OnboardingCue, started: () -> Unit) {
+        val res = when (cue) {
+            OnboardingCue.WELCOME -> R.string.coach_welcome
+            OnboardingCue.CAMERA_CHECK -> R.string.coach_onboarding_camera
+            OnboardingCue.WALKING_WARMUP -> R.string.coach_onboarding_walk
+            OnboardingCue.BASELINE_START -> R.string.coach_onboarding_baseline
+            OnboardingCue.GUARDING_READY -> R.string.coach_onboarding_guarding
+            OnboardingCue.STEADY_FORM -> R.string.coach_onboarding_steady
         }
         play(cue.clipId, appContext.getString(res), started)
     }

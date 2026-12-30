@@ -1,0 +1,138 @@
+{
+  "version": "1.0",
+  "default_job": {
+    "group": "onboarding",
+    "locale": "all",
+    "expected_files": 12
+  },
+  "instructions": "Filter by job. Speak only spoken_text, exactly once. Use the specified locale. Deliver individual files under the relative path. Never narrate metadata. Do not overwrite existing assets.",
+  "format": {
+    "container": "m4a",
+    "codec": "AAC-LC",
+    "sample_rate_hz": 24000,
+    "channels": 1,
+    "target_bitrate_bps": 96000
+  },
+  "clips": [
+    {
+      "id": "coach_welcome",
+      "group": "onboarding",
+      "locale": "en-US",
+      "context_zh": "開始運動且鏡頭鎖定跑者後的歡迎語",
+      "path": "voice/en/coach_welcome.m4a",
+      "text": "Welcome to RunSight. Warm up at an easy pace, and I'll start tracking your form once you run.",
+      "spoken_text": "Welcome to RunSight. Warm up at an easy pace, and I'll start tracking your form once you run.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_welcome",
+      "group": "onboarding",
+      "locale": "zh-TW",
+      "context_zh": "開始運動且鏡頭鎖定跑者後的歡迎語",
+      "path": "voice/zh-rTW/coach_welcome.m4a",
+      "text": "歡迎使用 RunSight。先輕鬆暖身，等你起跑後我會為你分析跑姿。",
+      "spoken_text": "歡迎使用 RunSight。先輕鬆暖身，等你起跑後我會為你分析跑姿。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_onboarding_camera",
+      "group": "onboarding",
+      "locale": "en-US",
+      "context_zh": "開始運動後 6 秒內仍未鎖定完整跑姿",
+      "path": "voice/en/coach_onboarding_camera.m4a",
+      "text": "I can't see your full stride yet. Please check that your whole body is in the camera view.",
+      "spoken_text": "I can't see your full stride yet. Please check that your whole body is in the camera view.",
+      "delivery": "calm, reassuring"
+    },
+    {
+      "id": "coach_onboarding_camera",
+      "group": "onboarding",
+      "locale": "zh-TW",
+      "context_zh": "開始運動後 6 秒內仍未鎖定完整跑姿",
+      "path": "voice/zh-rTW/coach_onboarding_camera.m4a",
+      "text": "目前還看不到完整跑姿。請確認手機鏡頭有拍到全身。",
+      "spoken_text": "目前還看不到完整跑姿。請確認手機鏡頭有拍到全身。",
+      "delivery": "calm, reassuring"
+    },
+    {
+      "id": "coach_onboarding_walk",
+      "group": "onboarding",
+      "locale": "en-US",
+      "context_zh": "健走暖身持續 45 秒尚未起跑",
+      "path": "voice/en/coach_onboarding_walk.m4a",
+      "text": "You're in a walking warm-up. Whenever you're ready to run, I'll begin learning your form.",
+      "spoken_text": "You're in a walking warm-up. Whenever you're ready to run, I'll begin learning your form.",
+      "delivery": "calm, reassuring"
+    },
+    {
+      "id": "coach_onboarding_walk",
+      "group": "onboarding",
+      "locale": "zh-TW",
+      "context_zh": "健走暖身持續 45 秒尚未起跑",
+      "path": "voice/zh-rTW/coach_onboarding_walk.m4a",
+      "text": "目前是健走暖身。等你準備好起跑時，我就會開始記錄你的跑姿。",
+      "spoken_text": "目前是健走暖身。等你準備好起跑時，我就會開始記錄你的跑姿。",
+      "delivery": "calm, reassuring"
+    },
+    {
+      "id": "coach_onboarding_baseline",
+      "group": "onboarding",
+      "locale": "en-US",
+      "context_zh": "起跑滿 30 秒進入個人基準建立期",
+      "path": "voice/en/coach_onboarding_baseline.m4a",
+      "text": "Warm-up complete. Run at a comfortable pace for the next minute while I learn your baseline.",
+      "spoken_text": "Warm-up complete. Run at a comfortable pace for the next minute while I learn your baseline.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_onboarding_baseline",
+      "group": "onboarding",
+      "locale": "zh-TW",
+      "context_zh": "起跑滿 30 秒進入個人基準建立期",
+      "path": "voice/zh-rTW/coach_onboarding_baseline.m4a",
+      "text": "暖身完成。接下來一分鐘用你舒服的節奏跑，我正在建立你的個人基準。",
+      "spoken_text": "暖身完成。接下來一分鐘用你舒服的節奏跑，我正在建立你的個人基準。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_onboarding_guarding",
+      "group": "onboarding",
+      "locale": "en-US",
+      "context_zh": "起跑滿 90 秒基準建立完成，開始即時守護",
+      "path": "voice/en/coach_onboarding_guarding.m4a",
+      "text": "Your baseline is set. Live form coaching is now active, and I'll let you know if anything needs adjusting.",
+      "spoken_text": "Your baseline is set. Live form coaching is now active, and I'll let you know if anything needs adjusting.",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_onboarding_guarding",
+      "group": "onboarding",
+      "locale": "zh-TW",
+      "context_zh": "起跑滿 90 秒基準建立完成，開始即時守護",
+      "path": "voice/zh-rTW/coach_onboarding_guarding.m4a",
+      "text": "個人基準建立完成。即時跑姿守護已經啟動，有需要調整我會隨時提醒你。",
+      "spoken_text": "個人基準建立完成。即時跑姿守護已經啟動，有需要調整我會隨時提醒你。",
+      "delivery": "clear, upbeat, supportive"
+    },
+    {
+      "id": "coach_onboarding_steady",
+      "group": "onboarding",
+      "locale": "en-US",
+      "context_zh": "進入守護期 90 秒皆無異常，給予正向穩定肯定",
+      "path": "voice/en/coach_onboarding_steady.m4a",
+      "text": "Your form looks steady and balanced. Keep up this rhythm.",
+      "spoken_text": "Your form looks steady and balanced. Keep up this rhythm.",
+      "delivery": "warm, understated"
+    },
+    {
+      "id": "coach_onboarding_steady",
+      "group": "onboarding",
+      "locale": "zh-TW",
+      "context_zh": "進入守護期 90 秒皆無異常，給予正向穩定肯定",
+      "path": "voice/zh-rTW/coach_onboarding_steady.m4a",
+      "text": "目前跑姿很穩定，保持這個節奏。",
+      "spoken_text": "目前跑姿很穩定，保持這個節奏。",
+      "delivery": "warm, understated"
+    }
+  ]
+}

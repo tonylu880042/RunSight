@@ -1,6 +1,5 @@
 package com.runsight.console.presentation
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +27,8 @@ import com.runsight.console.domain.WorkoutStatus
 import com.runsight.console.domain.canMonitorFatigue
 import com.runsight.console.domain.liveSetup
 import com.runsight.designsystem.RsColors
+import com.runsight.designsystem.RsShapes
+import com.runsight.designsystem.rsBox
 
 internal data class ConsoleGuide(
     val expanded: Boolean,
@@ -120,21 +120,22 @@ private fun viewLabel(guide: ConsoleGuide): String {
 internal fun CoachingCheck(guide: ConsoleGuide, paused: Boolean) {
     val setup = guide.setup
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.setup_title), Modifier.weight(1f), color = RsColors.Text,
                 fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text(viewLabel(guide), color = RsColors.AccentBright, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text(viewLabel(guide), color = RsColors.AccentText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(stringResource(hintLabel(setup.hint)),
-            Modifier.fillMaxWidth().background(if (guide.warning) RsColors.WarnBg else RsColors.PanelHi,
-                RoundedCornerShape(12.dp)).padding(16.dp),
-            color = if (guide.warning) RsColors.Warn else RsColors.Text, fontSize = 21.sp)
+            Modifier.fillMaxWidth().rsBox(if (guide.warning) RsColors.WarnBg else RsColors.PanelHi,
+                if (guide.warning) RsColors.WarnBorder else RsColors.TileBorder, RsShapes.Tile)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            color = if (guide.warning) RsColors.Warn else RsColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
         Text(if (guide.position == null) stringResource(R.string.setup_wait)
             else stringResource(R.string.setup_count, setup.available.size, guide.supportedCount),
-            color = RsColors.Text, fontSize = 18.sp)
+            color = RsColors.Body, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         // Fixed slots keep labels still when visibility changes during a stride.
         for (group in (CoachingMetric.entries + listOf(null)).chunked(4)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -147,17 +148,18 @@ internal fun CoachingCheck(guide: ConsoleGuide, paused: Boolean) {
                         metric == CoachingMetric.LEAN -> R.string.setup_side
                         else -> R.string.setup_other
                     }
-                    Column(Modifier.weight(1f).background(if (available) RsColors.GoodBg else RsColors.PanelHi,
-                        RoundedCornerShape(10.dp)).padding(12.dp)) {
+                    Column(Modifier.weight(1f).rsBox(if (available) RsColors.GoodBg else RsColors.PanelHi,
+                        if (available) RsColors.GoodBorder else RsColors.TileBorder, RsShapes.Tile)
+                        .padding(horizontal = 13.dp, vertical = 12.dp)) {
                         Text(stringResource(metric?.let(::metricLabel) ?: R.string.setup_fatigue),
-                            color = RsColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                        Text(stringResource(state), color = if (available) RsColors.Good else RsColors.TextDim, fontSize = 16.sp)
+                            color = RsColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 1)
+                        Text(stringResource(state), color = if (available) RsColors.Good else RsColors.TextDim, fontSize = 14.sp, maxLines = 1)
                     }
                 }
             }
         }
         Text(stringResource(if (paused) R.string.setup_pause else R.string.setup_note),
-            color = RsColors.TextDim, fontSize = 16.sp)
+            color = RsColors.TextDim, fontSize = 14.sp)
     }
 }
 
@@ -170,10 +172,10 @@ internal fun CoachingStrip(guide: ConsoleGuide) {
         else stringResource(R.string.setup_now, labels.joinToString(" · "))
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(summary, color = if (labels.isEmpty()) RsColors.TextDim else RsColors.Good,
-            fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp)
         val stop = if (setup.hint in setOf("center", "closer", "wider", "toward_side", "unstable"))
             stringResource(R.string.setup_stop_first) + " " else ""
         Text(viewLabel(guide) + "   " + stop + stringResource(hintLabel(setup.hint)),
-            color = if (guide.warning) RsColors.Warn else RsColors.TextDim, fontSize = 15.sp)
+            color = if (guide.warning) RsColors.Warn else RsColors.TextDim, fontSize = 14.sp, lineHeight = 19.sp)
     }
 }
