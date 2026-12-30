@@ -12,8 +12,8 @@ android {
         applicationId = "com.ucaremedi.runsight"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.3.3"
+        versionCode = 11
+        versionName = "0.3.4"
         // 雲端中繼基底網址（含 /runsight/v1），預設為 Cloud Run 上的正式中繼（runsight-relay/deploy_cloudrun.sh）。
         // 連本機中繼：-Prunsight.relayUrl=ws://10.0.2.2:8787/runsight/v1（只有 debug 版允許明文）。留空 = 步態用 Mock。
         val relayUrl = providers.gradleProperty("runsight.relayUrl")
